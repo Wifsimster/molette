@@ -73,6 +73,8 @@ export const api = {
   batteryAlerts: () => invoke<BatteryAlert[]>("battery_alerts"),
   dismissBatteryAlerts: () => invoke<void>("dismiss_battery_alerts"),
   mcpConfig: () => invoke<string>("mcp_config"),
+  /** The version ready to install, or null when this one is the latest. */
+  checkUpdate: () => invoke<string | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
 
   cameras: () => invoke<Camera[]>("list_cameras"),

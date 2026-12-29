@@ -589,6 +589,12 @@ pub fn mcp_config() -> Result<String> {
     mcp::client_config().map_err(|error| AppError::new("internal", error.to_string()))
 }
 
+/// Look for an update now. Returns the version ready to install, if any.
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> Result<Option<String>> {
+    update::check_now(&app).await
+}
+
 /// Install the downloaded update now and come back.
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<()> {

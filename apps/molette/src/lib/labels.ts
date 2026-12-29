@@ -124,6 +124,8 @@ const ERRORS: Record<string, string> = {
   config_error: "La configuration n’a pas pu être enregistrée",
   invalid_value: "Valeur non valide",
   alert_error: "L’alerte n’a pas pu s’afficher",
+  update_error: "La recherche a échoué. Vérifiez votre connexion à Internet",
+  not_installed: "Cette copie de Molette ne vient pas de l’installateur",
 }
 
 export function buttonLabel(id: string): string {

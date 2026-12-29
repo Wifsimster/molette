@@ -13,7 +13,7 @@ engine lives in [`crates/`](../../crates).
 | Logitech mice | agent, over IPC | buttons, gestures, per-app bindings, shortcuts, DPI, wheel, SmartShift, Easy-Switch |
 | PRO X 2 LIGHTSPEED | direct HID (`headset.rs`) | battery, sidetone, auto power-off |
 | The same headset, Yeti microphones | Windows Core Audio (`audio.rs`) | volume, mute, default device, live level |
-| AULA F75 (2.4 GHz receiver) | direct HID (`keyboard.rs`) | battery, backlight effect, colour, brightness, speed, sleep |
+| AULA F75 (2.4 GHz receiver) | direct HID (`keyboard.rs`) | battery, Windows/Android/Mac mode, Windows key lock, knob, response time, backlight, sleep |
 | Logitech webcams | UVC (`molette-camera`) | lens and image controls, preview |
 
 ## Files
@@ -22,7 +22,7 @@ engine lives in [`crates/`](../../crates).
 |---|---|
 | `~/.config/molette/config.toml` | every setting |
 | WebView2 local storage | the order of the devices in the sidebar |
-| `~/.local/share/molette/assets` | device images; nothing is downloaded |
+| `~/.local/share/molette/assets` | device images; nothing is downloaded, the Yeti's is copied from G HUB |
 
 ## Develop
 
@@ -78,7 +78,7 @@ The agent runs `molette --background` every fifteen minutes (`app_timer.rs`). Th
 process has no window. It shows a window above the others for the batteries that
 have run low (`alerts.rs`), installs a new version if there is one (`update.rs`), and
 leaves. If the app is open, it takes the request over, and installs once its
-window closes.
+window closes. The settings page can also ask for a check (`check_update`).
 
 Updates are signed with a key held in the repository secrets
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Installed
@@ -100,7 +100,9 @@ administrator prompt.
   block found before the first write is kept in
   `~/.local/share/molette/molette-f75-original.json`.
 - Key presses are shown only while the Molette window has the focus. Nothing
-  listens to the keyboard elsewhere.
+  listens to the keyboard elsewhere. While a shortcut is recorded, a keyboard hook
+  (`recorder.rs`) keeps the chord from programs that use it themselves; a chord
+  Windows reserves, such as `Win+L`, still cannot be recorded.
 - The headset protocol was documented by
   [HeadsetControl](https://github.com/Sapd/HeadsetControl). `headset.rs` is an
   independent implementation.
