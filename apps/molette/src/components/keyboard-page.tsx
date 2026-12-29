@@ -1,7 +1,7 @@
 import { BatteryLabel } from "@/components/battery"
 import { KeyboardRender } from "@/components/keyboard-render"
 import { PageHeader } from "@/components/page-header"
-import { Row, Section, SliderRow } from "@/components/row"
+import { Row, Section, SliderRow, SwitchRow } from "@/components/row"
 import { Unreadable } from "@/components/unreadable"
 import {
   Select,
@@ -33,6 +33,11 @@ const EFFECTS: [number, string][] = [
   [16, "Cascade"],
   [17, "Floraison"],
 ]
+const SYSTEMS = ["Windows", "Android", "Mac"]
+const KNOB = ["Volume", "Éclairage"]
+const SIDE_LIGHTS = ["Éteint", "Allumé", "Respiration", "Fixe"]
+const RESPONSE_MAX = 4
+
 const BRIGHTNESS_MAX = 9
 const SPEED_MAX = 4
 
@@ -113,6 +118,7 @@ function Settings({
   onWrite: (change: KeyboardChange) => void
 }) {
   const { effect, brightness, speed, color, palette, sleepSeconds } = value
+  const { system, winLock, knob, response, sideLight } = value
   const effects = EFFECTS.some(([id]) => id === effect)
     ? EFFECTS
     : [...EFFECTS, [effect, "Réglé sur le clavier"] as const]
@@ -122,6 +128,51 @@ function Settings({
 
   return (
     <>
+      <Section title="Touches">
+        {system !== null && (
+          <Row
+            label="Système"
+            help="Adapte les touches à l’ordinateur ou au téléphone relié. En mode Mac, Windows et Alt deviennent Option et Commande. Sur le clavier : Fn+W pour Windows, Fn+Q pour Android, Fn+E pour Mac."
+          >
+            <Choice
+              label="Système"
+              options={SYSTEMS}
+              value={system}
+              onChange={(next) => onWrite({ system: next })}
+            />
+          </Row>
+        )}
+        {winLock !== null && (
+          <SwitchRow
+            label="Bloquer la touche Windows"
+            help="Évite d’ouvrir le menu Démarrer par erreur, en jeu par exemple."
+            checked={winLock === 1}
+            onChange={(on) => onWrite({ winLock: Number(on) })}
+          />
+        )}
+        {knob !== null && (
+          <Row label="Bouton rotatif">
+            <Choice
+              label="Bouton rotatif"
+              options={KNOB}
+              value={knob}
+              onChange={(next) => onWrite({ knob: next })}
+            />
+          </Row>
+        )}
+        {response !== null && (
+          <SliderRow
+            label="Temps de réponse"
+            help="Durée pendant laquelle le clavier vérifie une frappe avant de l’envoyer. Plus court, il réagit plus vite ; plus long, il évite les lettres doublées."
+            value={response}
+            min={0}
+            max={RESPONSE_MAX}
+            format={(level) => `${level + 1} ms`}
+            onChange={(next) => onPreview({ response: next })}
+            onCommit={(next) => onWrite({ response: next })}
+          />
+        )}
+      </Section>
       <Section
         title="Éclairage"
         help="Ces réglages sont enregistrés dans le clavier : ils restent actifs quand Molette est fermée, et sur un autre ordinateur."
@@ -174,6 +225,25 @@ function Settings({
             onCommit={(next) => onWrite({ speed: next })}
           />
         )}
+        {sideLight !== null && (
+          <Row label="Éclairage latéral">
+            <Select
+              value={String(sideLight)}
+              onValueChange={(next) => onWrite({ sideLight: Number(next) })}
+            >
+              <SelectTrigger aria-label="Éclairage latéral" className="w-56">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SIDE_LIGHTS.map((label, mode) => (
+                  <SelectItem key={label} value={String(mode)}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+        )}
       </Section>
       <Section title="Énergie">
         <Row
@@ -198,6 +268,36 @@ function Settings({
         </Row>
       </Section>
     </>
+  )
+}
+
+/** A few exclusive values, numbered from 0. */
+function Choice({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: string[]
+  value: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      aria-label={label}
+      value={String(value)}
+      onValueChange={(next) => next && onChange(Number(next))}
+    >
+      {options.map((option, index) => (
+        <ToggleGroupItem key={option} value={String(index)} className="px-3">
+          {option}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   )
 }
 

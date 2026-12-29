@@ -1,6 +1,6 @@
 import type { ActionValue } from "./types"
 
-/** Named keys, from `KeyboardEvent.key` to OpenLogi's spelling. */
+/** Named keys, from `KeyboardEvent.key` to the agent's spelling. */
 const NAMED: Record<string, string> = {
   Enter: "Enter",
   Backspace: "Backspace",
@@ -34,14 +34,14 @@ export interface Chord {
 }
 
 /**
- * OpenLogi has no chord without an ordinary key. Holding modifiers alone
+ * The agent has no chord without an ordinary key. Holding modifiers alone
  * therefore taps F20 once as the hold starts: a key no keyboard has and
  * hardly any application listens to.
  */
 const SILENT_KEY = "F20"
 
 /**
- * Reads the chord behind a key press, or null for a key OpenLogi cannot send.
+ * Reads the chord behind a key press, or null for a key the agent cannot send.
  *
  * Letters follow the active layout, so an AZERTY `A` records as `A`. Digits
  * follow the physical key, because AZERTY types them with Shift.

@@ -1,0 +1,22 @@
+[package]
+name = "molette-assets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Reads Molette's local cache of device images."
+keywords = ["logitech", "molette", "assets", "hid"]
+categories = ["hardware-support"]
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"

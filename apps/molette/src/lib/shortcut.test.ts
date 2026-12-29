@@ -19,7 +19,7 @@ describe("recordShortcut", () => {
     ).toEqual({ modifiers: ["Ctrl", "Shift"], key: null })
   })
 
-  it("writes modifiers in OpenLogi's order", () => {
+  it("writes modifiers in the agent's order", () => {
     expect(
       press("T", "KeyT", { ctrlKey: true, shiftKey: true, metaKey: true })
     ).toEqual({ modifiers: ["Super", "Ctrl", "Shift"], key: "T" })
@@ -38,7 +38,7 @@ describe("recordShortcut", () => {
     expect(press("F13", "F13")).toEqual({ modifiers: [], key: "F13" })
   })
 
-  it("refuses characters OpenLogi cannot send", () => {
+  it("refuses characters the agent cannot send", () => {
     expect(press("ù", "Quote")).toBeNull()
   })
 })

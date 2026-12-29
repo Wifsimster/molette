@@ -1,5 +1,9 @@
 import { Logo } from "@/components/logo"
 import { PageHeader } from "@/components/page-header"
+import {
+  BatteryAlerts,
+  type BatteryDevice,
+} from "@/components/battery-alerts"
 import { Row, Section, SwitchRow } from "@/components/row"
 import { attempt } from "@/hooks"
 import { api } from "@/lib/api"
@@ -13,14 +17,17 @@ const LINK: Record<LinkStatus, string> = {
   agentNewer: "Version trop récente",
 }
 
-const SWITCHES: [keyof Settings, string, string?][] = [
+type Toggle = {
+  [K in keyof Settings]: Settings[K] extends boolean ? K : never
+}[keyof Settings]
+
+const SWITCHES: [Toggle, string, string?][] = [
   [
     "launchAtLogin",
     "Lancer au démarrage",
     "Le service d’arrière-plan démarre avec Windows, pour que vos réglages s’appliquent dès l’ouverture de session.",
   ],
   ["showInTray", "Icône dans la zone de notification"],
-  ["lowBatteryNotifications", "Prévenir quand une batterie est faible"],
   ["lockKeyNotifications", "Afficher Verr. Maj et Verr. Num"],
   [
     "captureMouseEvents",
@@ -28,13 +35,19 @@ const SWITCHES: [keyof Settings, string, string?][] = [
     "Interrupteur général. Quand c’est désactivé, Windows reçoit les clics tels quels et aucune attribution ne s’applique.",
   ],
   [
-    "autoDownloadAssets",
-    "Télécharger les images des appareils",
-    "L’image de chaque modèle est téléchargée une fois depuis le catalogue d’OpenLogi. C’est le seul accès à Internet de Molette.",
+    "autoInstallUpdates",
+    "Mises à jour automatiques",
+    "Molette cherche une nouvelle version sur GitHub toutes les 15 minutes, puis l’installe quand sa fenêtre est fermée. C’est son seul accès à Internet.",
   ],
 ]
 
-export function SettingsPage({ state }: { state: AppState }) {
+export function SettingsPage({
+  state,
+  batteries,
+}: {
+  state: AppState
+  batteries: BatteryDevice[]
+}) {
   return (
     <div className="max-w-2xl">
       <PageHeader title="Réglages" />
@@ -52,20 +65,19 @@ export function SettingsPage({ state }: { state: AppState }) {
             />
           ))}
         </Section>
+        <BatteryAlerts settings={state.settings} devices={batteries} />
         <Section title="À propos">
           <Row
             label="Service d’arrière-plan"
-            help="Un petit programme, openlogi-agent, qui parle à votre souris et applique vos réglages, même quand Molette est fermée. « Actif » est l’état normal."
+            help="Un petit programme, molette-agent, qui parle à votre souris et applique vos réglages, même quand Molette est fermée. « Actif » est l’état normal."
           >
             <span className="text-sm text-muted-foreground">
-              {[LINK[state.link], state.agentVersion]
-                .filter(Boolean)
-                .join(" · ")}
+              {LINK[state.link]}
             </span>
           </Row>
           <Row
-            label="Molette 0.1.0"
-            hint="Interface indépendante basée sur OpenLogi (MIT / Apache 2.0), sans lien avec Logitech ni AprilNEA"
+            label={`Molette ${state.version}`}
+            hint="Logiciel libre sous licence MIT, sans lien avec Logitech"
           >
             <Logo className="size-9" />
           </Row>

@@ -7,7 +7,7 @@ export type LinkStatus =
   | "agentOlder"
   | "agentNewer"
 
-/** An OpenLogi action as serde writes it: `"Copy"` or `{ CustomShortcut: "Ctrl+C" }`. */
+/** An action as serde writes it: `"Copy"` or `{ CustomShortcut: "Ctrl+C" }`. */
 export type ActionValue = string | { [variant: string]: unknown }
 
 export interface ActionRef {
@@ -93,14 +93,22 @@ export interface Settings {
   launchAtLogin: boolean
   showInTray: boolean
   lowBatteryNotifications: boolean
+  /** In percent. */
+  lowBatteryThreshold: number
+  /** Announce a battery again every day until it is charged. */
+  lowBatteryReminder: boolean
+  /** Ids of the devices that are never announced. */
+  lowBatteryMuted: string[]
   lockKeyNotifications: boolean
   captureMouseEvents: boolean
-  autoDownloadAssets: boolean
+  autoInstallUpdates: boolean
 }
 
 export interface AppState {
   link: LinkStatus
-  agentVersion: string | null
+  version: string
+  /** A downloaded update, waiting to be installed. */
+  update: string | null
   hookInstalled: boolean
   scanning: boolean
   configError: string | null
@@ -155,7 +163,7 @@ export interface CameraControl {
 export interface Headset {
   id: string
   name: string
-  /** Its id in OpenLogi's image catalogue. */
+  /** Its id in the image cache. */
   model: string
   /** Null while the headset is switched off. */
   battery: { percentage: number; charging: boolean } | null
@@ -188,9 +196,25 @@ export interface KeyboardSettings {
   color: number | null
   palette: Rgb[]
   sleepSeconds: number
+  /** Windows, Android, macOS. This one and the next are null when unknown. */
+  system: number | null
+  winLock: number | null
+  /** Volume, lighting. */
+  knob: number | null
+  /** In milliseconds, less one. */
+  response: number | null
+  /** Off, lit, breathing, static. */
+  sideLight: number | null
 }
 
 export type KeyboardChange = Partial<Omit<KeyboardSettings, "palette">>
+
+/** A battery to charge, as the alert window shows it. */
+export interface BatteryAlert {
+  name: string
+  /** Null for a device that only knows it is low. */
+  percentage: number | null
+}
 
 export interface AppError {
   code: string

@@ -3,29 +3,32 @@
 //! A device setting is written to the hardware first and saved only once the
 //! device accepted it, so `config.toml` never holds a value it refused.
 
+use std::collections::BTreeSet;
 use std::time::Duration;
 
-use openlogi_core::binding::{Action, Binding, ButtonId, GestureDirection, default_binding_for};
-use openlogi_core::config::{
+use molette_core::binding::{Action, Binding, ButtonId, GestureDirection, default_binding_for};
+use molette_core::config::{
     Config, ConfigError, ConfigFile, ScrollResolution, SmartShift, ThumbwheelSensitivity,
 };
-use openlogi_core::device_order::PhysicalDeviceKey;
-use openlogi_core::hid::{
+use molette_core::device_order::PhysicalDeviceKey;
+use molette_core::hid::{
     DeviceRoute, Dpi, EasySwitchHosts, SmartShiftAutoDisengage, SmartShiftMode, SmartShiftStatus,
     TunableTorque,
 };
-use openlogi_ipc::AgentClient;
+use molette_ipc::AgentClient;
 use serde::{Deserialize, Serialize};
 use tarpc::context;
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::Mutex;
 
 use crate::agent::{self, AgentLink};
-use crate::assets::{Depot, Downloads, RenderSide, model_candidates};
+use crate::alerts::{self, Alert, Alerts};
+use crate::assets::{Depot, RenderSide, model_candidates};
 use crate::camera::{self, CameraView, ControlView};
 use crate::error::AppError;
 use crate::headset::{self, HeadsetSettings, HeadsetView};
 use crate::keyboard::{self, KeyboardChange, KeyboardSettings, KeyboardView};
+use crate::update::{self, Updates};
 use crate::view::{self, ActionView, AppView};
 
 type Result<T> = std::result::Result<T, AppError>;
@@ -45,7 +48,7 @@ fn load_config() -> (Config, Option<String>) {
 
 /// Apply `change` to the file as it is now, save, and have the agent reload.
 ///
-/// OpenLogi and the agent write the same file. The save fails rather than
+/// The agent writes the same file. The save fails rather than
 /// overwrite another writer's edit, so a conflict re-reads and tries again.
 async fn edit_config(app: &AppHandle, change: impl Fn(&mut Config)) -> Result<()> {
     let edits = app.state::<ConfigEdits>();
@@ -135,7 +138,7 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) 
 // ── State ────────────────────────────────────────────────────────────────
 
 #[tauri::command]
-pub async fn get_state(link: State<'_, AgentLink>) -> Result<AppView> {
+pub async fn get_state(link: State<'_, AgentLink>, updates: State<'_, Updates>) -> Result<AppView> {
     let (config, error) = load_config();
     let snapshot = link.snapshot();
     Ok(view::app_view(
@@ -143,6 +146,7 @@ pub async fn get_state(link: State<'_, AgentLink>) -> Result<AppView> {
         snapshot.as_ref(),
         &config,
         error,
+        updates.ready_version(),
     ))
 }
 
@@ -181,31 +185,17 @@ pub async fn device_render(
     let Some(model) = live.or_else(saved) else {
         return Ok(None);
     };
-    render(app, model_candidates(&model), model.extended_model_id, side).await
+    render(model_candidates(&model), model.extended_model_id, side).await
 }
 
 /// For devices the agent does not know, by catalogue model id.
 #[tauri::command]
-pub async fn model_render(app: AppHandle, model: String) -> Result<Option<String>> {
-    render(app, vec![model], 0, RenderSide::Front).await
+pub async fn model_render(model: String) -> Result<Option<String>> {
+    render(vec![model], 0, RenderSide::Front).await
 }
 
-async fn render(
-    app: AppHandle,
-    candidates: Vec<String>,
-    variant: u8,
-    side: RenderSide,
-) -> Result<Option<String>> {
-    let (config, _) = load_config();
-    let may_download = config.app_settings.auto_download_assets;
-    blocking(move || {
-        // New hotspots reach the UI with the next state.
-        if may_download && app.state::<Downloads>().ensure(&candidates, variant) {
-            agent::notify(&app);
-        }
-        Depot::cached(&candidates, variant)?.render(side)
-    })
-    .await
+async fn render(candidates: Vec<String>, variant: u8, side: RenderSide) -> Result<Option<String>> {
+    blocking(move || Depot::cached(&candidates, variant)?.render(side)).await
 }
 
 // ── Pointer ──────────────────────────────────────────────────────────────
@@ -255,7 +245,7 @@ fn link_overrides<'a>(
     config: &'a mut Config,
     key: &str,
     route_key: &str,
-) -> Option<&'a mut openlogi_core::config::LinkOverrides> {
+) -> Option<&'a mut molette_core::config::LinkOverrides> {
     Some(
         &mut config
             .devices
@@ -294,7 +284,7 @@ impl From<SmartShiftStatus> for WheelSettings {
             threshold: status
                 .auto_disengage
                 .threshold()
-                .map(openlogi_core::hid::SmartShiftThreshold::into_inner),
+                .map(molette_core::hid::SmartShiftThreshold::into_inner),
             torque: status.tunable_torque.map(TunableTorque::into_inner),
         }
     }
@@ -517,15 +507,18 @@ pub async fn switch_host(app: AppHandle, key: String, host: u8) -> Result<()> {
 
 // ── Settings ─────────────────────────────────────────────────────────────
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsPatch {
     launch_at_login: Option<bool>,
     show_in_tray: Option<bool>,
     low_battery_notifications: Option<bool>,
+    low_battery_threshold: Option<u8>,
+    low_battery_reminder: Option<bool>,
+    low_battery_muted: Option<BTreeSet<String>>,
     lock_key_notifications: Option<bool>,
     capture_mouse_events: Option<bool>,
-    auto_download_assets: Option<bool>,
+    auto_install_updates: Option<bool>,
 }
 
 #[tauri::command]
@@ -540,6 +533,10 @@ pub async fn set_settings(app: AppHandle, patch: SettingsPatch) -> Result<()> {
                 patch.low_battery_notifications,
             ),
             (
+                &mut settings.low_battery_reminder,
+                patch.low_battery_reminder,
+            ),
+            (
                 &mut settings.lock_key_notifications,
                 patch.lock_key_notifications,
             ),
@@ -548,16 +545,44 @@ pub async fn set_settings(app: AppHandle, patch: SettingsPatch) -> Result<()> {
                 patch.capture_mouse_events,
             ),
             (
-                &mut settings.auto_download_assets,
-                patch.auto_download_assets,
+                &mut settings.auto_install_updates,
+                patch.auto_install_updates,
             ),
         ] {
             if let Some(value) = value {
                 *field = value;
             }
         }
+        if let Some(threshold) = patch.low_battery_threshold {
+            settings.low_battery_threshold = threshold.min(100);
+        }
+        if let Some(muted) = &patch.low_battery_muted {
+            settings.low_battery_muted.clone_from(muted);
+        }
     })
     .await
+}
+
+/// Show what a low-battery alert looks like.
+#[tauri::command]
+pub async fn try_battery_alert(app: AppHandle) -> Result<()> {
+    alerts::try_out(&app).map_err(|error| AppError::new("alert_error", error.to_string()))
+}
+
+#[tauri::command]
+pub fn battery_alerts(alerts: State<'_, Alerts>) -> Vec<Alert> {
+    alerts.shown()
+}
+
+#[tauri::command]
+pub async fn dismiss_battery_alerts(app: AppHandle) -> Result<()> {
+    alerts::dismiss(&app).map_err(|error| AppError::new("alert_error", error.to_string()))
+}
+
+/// Install the downloaded update now and come back.
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<()> {
+    blocking(move || update::install_and_reopen(&app)).await
 }
 
 // ── Cameras ──────────────────────────────────────────────────────────────

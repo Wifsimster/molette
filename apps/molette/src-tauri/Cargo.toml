@@ -1,14 +1,14 @@
-# Molette is its own workspace: it consumes the upstream crates by path without
-# touching the root Cargo.toml / Cargo.lock, so upstream merges stay clean.
+# The app resolves its own dependencies: the engine in ../../.. builds without
+# Tauri, and the app without the engine's UI toolkit.
 [workspace]
 
 [package]
 name = "molette"
-version = "0.1.0"
+version = "0.0.0"
 edition = "2024"
 rust-version = "1.99"
-license = "MIT OR Apache-2.0"
-description = "React + shadcn/ui settings app for the OpenLogi agent"
+license = "MIT"
+description = "Settings app for Logitech mice, headsets and webcams, and the AULA F75 keyboard"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -16,15 +16,16 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 base64 = "0.22"
 hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
-openlogi-assets = { path = "../../../crates/openlogi-assets" }
-openlogi-camera = { path = "../../../crates/openlogi-camera" }
-openlogi-core = { path = "../../../crates/openlogi-core", features = ["logging"] }
-openlogi-ipc = { path = "../../../crates/openlogi-ipc" }
+molette-assets = { path = "../../../crates/molette-assets" }
+molette-camera = { path = "../../../crates/molette-camera" }
+molette-core = { path = "../../../crates/molette-core", features = ["logging"] }
+molette-ipc = { path = "../../../crates/molette-ipc" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tarpc = { version = "0.38", features = ["tokio1"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
 tokio = { version = "1", features = ["sync", "time", "rt"] }
 tracing = "0.1"
 

@@ -36,9 +36,9 @@ Réglez la sensibilité, gardez vos valeurs préférées et passez de l'une à l
 
 <img src="apps/molette/docs/pointer.png" width="720" alt="Réglage de la sensibilité du pointeur">
 
-### Régler l'éclairage de votre clavier
+### Régler votre clavier
 
-Effet, couleur, luminosité, vitesse et mise en veille de l'AULA F75. Les touches que vous pressez s'allument à l'écran.
+Mode Windows, Android ou Mac, touche Windows bloquée, rôle du bouton rotatif, temps de réponse, éclairage et mise en veille de l'AULA F75. Les touches que vous pressez s'allument à l'écran.
 
 <img src="apps/molette/docs/keyboard.png" width="720" alt="Clavier AULA F75 dessiné à l'écran, la touche G enfoncée">
 
@@ -48,43 +48,40 @@ Batterie, retour de votre voix et extinction automatique du PRO X 2 LIGHTSPEED.
 
 <img src="apps/molette/docs/headset.png" width="720" alt="Réglages du casque PRO X 2 LIGHTSPEED">
 
+### Recharger avant la panne
+
+Un message s'affiche au premier plan quand la souris, le clavier ou le casque est à recharger, même si Molette est fermée. Il reste à l'écran jusqu'à ce que vous le fermiez. Vous choisissez le seuil, les appareils concernés et le rappel quotidien.
+
+<img src="apps/molette/docs/battery-alert.png" width="380" alt="Alerte : il reste 15 %, à recharger">
+
+<img src="apps/molette/docs/battery-alerts.png" width="720" alt="Réglages des alertes de batterie : seuil, rappel quotidien et appareils">
+
 ### Être bien cadré en visio
 
 Zoom, cadrage, mise au point et image de la webcam, avec un aperçu qui ne s'allume qu'à votre demande.
 
 <img src="apps/molette/docs/webcam.png" width="720" alt="Réglages de la webcam StreamCam">
 
-## Ce qui change par rapport à OpenLogi
+## Installer
 
-Molette est un fork d'[OpenLogi](https://github.com/AprilNEA/OpenLogi), l'alternative libre à Logi Options+. Le moteur qui parle à la souris est le même, sans modification. **L'interface est nouvelle, et le casque et le clavier AULA s'ajoutent.**
+**[Télécharger Molette pour Windows](https://github.com/Wifsimster/molette/releases/latest/download/Molette_x64.msi)** (Windows 10 ou 11, 64 bits Intel ou AMD).
 
-| | Molette | OpenLogi |
-|---|---|---|
-| **Intention** | L'essentiel, expliqué | Toutes les fonctions, pour tous les appareils |
-| **Interface** | React et shadcn/ui, sombre uniquement | Native (Rust, GPUI), claire ou sombre |
-| **Langue** | Français | Plusieurs langues |
-| **Casque PRO X 2 LIGHTSPEED** | ✓ | — |
-| **Clavier AULA F75** | ✓ | — |
-| **`Ctrl + Maj` seul sur un bouton** | ✓ | — |
-| **Souris et webcams Logitech** | ✓ Réglages courants | ✓ Réglages complets |
-| **Claviers et lampes Logitech** | — | ✓ |
-| **Anneau d'actions, enchaînements, appui long** | — | ✓ |
-| **Systèmes** | Windows | Windows, macOS, Linux |
-| **Mises à jour automatiques** | — | ✓ |
+L'installation se fait pour votre session, sans mot de passe administrateur. Windows peut afficher un avertissement au premier lancement, car l'installateur n'a pas de certificat commercial.
 
-Les deux applications partagent les réglages de la souris et de la webcam : vous pouvez passer de l'une à l'autre sans rien refaire.
-
-**Choisissez OpenLogi** si vous avez un clavier Logitech, un Mac ou un PC sous Linux, ou si vous voulez toutes les options.
+**Les mises à jour se font toutes seules.** Molette cherche une nouvelle version toutes les 15 minutes et l'installe quand sa fenêtre est fermée. Vous pouvez couper cette recherche dans les réglages : c'est le seul accès à Internet de Molette.
 
 ## Où en est le projet
 
-Version 0.1.0, essayée sur Windows 11 avec une MX Master 3S, un AULA F75, un PRO X 2 LIGHTSPEED et une StreamCam.
+Essayé sur Windows 11 avec une MX Master 3S, un AULA F75, un PRO X 2 LIGHTSPEED et une StreamCam. Les autres souris et webcams Logitech récentes devraient fonctionner, sans garantie.
 
-- Il faut la version **0.9.0** d'OpenLogi si vous l'avez déjà installé. Sinon, Molette fournit le moteur.
 - L'AULA F75 se règle par son récepteur 2,4 GHz, pas encore en Bluetooth ni par câble. Ses touches ne sont pas réattribuables.
 - L'égaliseur du casque n'est pas proposé : le casque accepte la commande, mais ne l'applique pas.
-- Il n'y a pas encore d'installateur à télécharger. Pour le construire, suivez le [guide technique](apps/molette/README.md).
+- Molette ne télécharge pas d'images d'appareils. Il affiche celles déjà présentes sur votre PC ; sinon, les réglages restent accessibles sans l'illustration.
+
+Pour construire Molette vous-même, suivez le [guide technique](apps/molette/README.md).
 
 ## Licence
 
-[MIT](LICENSE-MIT) ou [Apache 2.0](LICENSE-APACHE), comme OpenLogi, dont le mérite revient à [AprilNEA](https://github.com/AprilNEA) et à ses contributeurs. Molette n'est affilié ni à Logitech ni à AprilNEA.
+[MIT](LICENSE) : vous pouvez utiliser, modifier et redistribuer Molette librement, en conservant la notice de licence.
+
+Molette est un projet indépendant, sans lien avec Logitech, Epomaker ou AULA.

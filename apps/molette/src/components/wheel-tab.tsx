@@ -5,7 +5,7 @@ import { attempt, useReading } from "@/hooks"
 import { api } from "@/lib/api"
 import type { Device, ScrollSettings, WheelSettings } from "@/lib/types"
 
-/** The lowest threshold OpenLogi saves; below it the wheel frees at a touch. */
+/** The lowest threshold the agent saves; below it the wheel frees at a touch. */
 const MIN_THRESHOLD = 8
 /** Firmware counts to 254, but nobody spins a wheel past this. */
 const MAX_THRESHOLD = 50

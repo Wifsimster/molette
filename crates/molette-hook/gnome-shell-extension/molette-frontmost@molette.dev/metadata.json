@@ -1,0 +1,8 @@
+{
+  "uuid": "molette-frontmost@molette.dev",
+  "name": "Molette Frontmost Window",
+  "description": "Supports per-app Molette profiles on GNOME Wayland and keeps the Actions Ring positioned correctly by excluding it from window animations. No window contents or input are read.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "url": "https://github.com/Wifsimster/molette",
+  "version": 3
+}

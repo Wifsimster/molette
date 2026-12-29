@@ -1,7 +1,7 @@
 //! The one error shape every command returns to the web view.
 
-use openlogi_core::config::ConfigError;
-use openlogi_core::hid::WriteError;
+use molette_core::config::ConfigError;
+use molette_core::hid::WriteError;
 use serde::Serialize;
 
 /// `code` is what the UI translates; `message` is the technical detail.

@@ -1,0 +1,47 @@
+[package]
+name = "molette-agent-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Headless orchestration shared by the Molette background agent: hook runtime, HID++ writes, DPI cycle, Actions Ring session state."
+# Links path-only siblings and is bundled inside the .app via molette-agent.
+publish = false
+
+[dependencies]
+axwatch = { workspace = true }
+molette-core = { path = "../molette-core", features = ["worker"] }
+molette-flow = { path = "../molette-flow" }
+molette-inject = { path = "../molette-inject" }
+molette-hid = { path = "../molette-hid" }
+molette-hook = { path = "../molette-hook" }
+molette-ipc = { path = "../molette-ipc" }
+# The embedded action icons only — not the GPUI asset source.
+molette-ui = { path = "../molette-ui", default-features = false }
+futures-lite = { workspace = true }
+# The keypad LCD watcher's doubling retry delay.
+backon = { workspace = true }
+# Keypad LCD tiles: rasterize an action icon's SVG and encode it as the JPEG
+# the keypad's image write carries. resvg matches the version gpui links.
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+resvg = { version = "0.46", default-features = false }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+# The machine name Flow peers show for this computer.
+gethostname = "1.1.0"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+molette-device = { path = "../molette-device", features = ["test-support"] }
+# Only to advance virtual time in the DeviceOp/timed timeout test without a
+# real multi-second sleep.
+molette-fixture = { workspace = true, features = ["fs"] }
+# Keypad identities the orchestrator tests stand a wired keypad up from.
+molette-device-registry = { workspace = true }
+tempfile = "3.27.0"
+tokio = { workspace = true, features = ["test-util"] }
