@@ -18,12 +18,14 @@ use molette_core::hid::{
 use molette_ipc::AgentClient;
 use serde::{Deserialize, Serialize};
 use tarpc::context;
-use tauri::{AppHandle, Manager, State};
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tokio::sync::Mutex;
 
 use crate::agent::{self, AgentLink};
 use crate::alerts::{self, Alert, Alerts};
 use crate::assets::{Depot, RenderSide, model_candidates};
+use crate::audio::{self, EndpointView, MicrophoneView};
 use crate::camera::{self, CameraView, ControlView};
 use crate::error::AppError;
 use crate::headset::{self, HeadsetSettings, HeadsetView};
@@ -652,6 +654,54 @@ pub async fn set_headset_sidetone(id: String, level: u8) -> Result<()> {
 #[tauri::command]
 pub async fn set_headset_sleep(id: String, minutes: u8) -> Result<()> {
     blocking(move || headset::set_sleep(&id, minutes)).await?
+}
+
+// ── Audio ────────────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn list_microphones() -> Result<Vec<MicrophoneView>> {
+    blocking(audio::microphones).await?
+}
+
+/// The output and the input of the device with this name.
+#[tauri::command]
+pub async fn read_audio(name: String) -> Result<Vec<EndpointView>> {
+    blocking(move || audio::endpoints(&name)).await?
+}
+
+#[tauri::command]
+pub async fn set_audio_volume(id: String, percent: u8) -> Result<()> {
+    blocking(move || audio::set_volume(&id, percent)).await?
+}
+
+#[tauri::command]
+pub async fn set_audio_muted(id: String, muted: bool) -> Result<()> {
+    blocking(move || audio::set_muted(&id, muted)).await?
+}
+
+#[tauri::command]
+pub async fn set_audio_default(id: String) -> Result<()> {
+    blocking(move || audio::set_default(&id)).await?
+}
+
+/// Send the microphone's level until it is unwatched or the window closes.
+#[tauri::command]
+pub async fn watch_microphone(
+    window: WebviewWindow,
+    id: String,
+    on_level: Channel<f32>,
+) -> Result<()> {
+    blocking(move || {
+        audio::watch_level(&id, |level| {
+            window.is_visible().is_ok() && on_level.send(level).is_ok()
+        })
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn unwatch_microphone() {
+    audio::stop_watching();
 }
 
 // ── Keyboards ────────────────────────────────────────────────────────────

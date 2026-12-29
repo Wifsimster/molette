@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <strong>Votre souris, votre clavier, votre casque et votre webcam dans une seule application.</strong><br>
+  <strong>Votre souris, votre clavier, votre casque, votre micro et votre webcam dans une seule application.</strong><br>
   Sobre, sombre, en français. Sans compte.
 </p>
 
@@ -14,7 +14,7 @@
 
 ## Pourquoi
 
-Régler une souris, un clavier, un casque et une webcam demande souvent plusieurs logiciels, chargés d'options. Molette réunit les réglages utiles au quotidien, et explique les termes techniques là où ils apparaissent.
+Régler une souris, un clavier, un casque, un micro et une webcam demande souvent plusieurs logiciels, chargés d'options. Molette réunit les réglages utiles au quotidien, et explique les termes techniques là où ils apparaissent.
 
 ## Ce que vous pouvez faire
 
@@ -42,11 +42,17 @@ Mode Windows, Android ou Mac, touche Windows bloquée, rôle du bouton rotatif, 
 
 <img src="apps/molette/docs/keyboard.png" width="720" alt="Clavier AULA F75 dessiné à l'écran, la touche G enfoncée">
 
-### Garder un œil sur votre casque
+### Régler votre casque
 
-Batterie, retour de votre voix et extinction automatique du PRO X 2 LIGHTSPEED.
+Volume, micro, retour de votre voix, batterie et extinction automatique du PRO X 2 LIGHTSPEED.
 
 <img src="apps/molette/docs/headset.png" width="720" alt="Réglages du casque PRO X 2 LIGHTSPEED">
+
+### Vérifier votre micro avant de parler
+
+Niveau, coupure et essai en direct du Blue Yeti, sans rien enregistrer. Un clic suffit pour que toutes vos applications l'utilisent, appels compris.
+
+<img src="apps/molette/docs/microphone.png" width="720" alt="Réglages du micro Yeti, l'essai en cours">
 
 ### Recharger avant la panne
 
@@ -72,7 +78,7 @@ L'installation se fait pour votre session, sans mot de passe administrateur. Win
 
 ## Où en est le projet
 
-Essayé sur Windows 11 avec une MX Master 3S, un AULA F75, un PRO X 2 LIGHTSPEED et une StreamCam. Les autres souris et webcams Logitech récentes devraient fonctionner, sans garantie.
+Essayé sur Windows 11 avec une MX Master 3S, un AULA F75, un PRO X 2 LIGHTSPEED, un Yeti Classic et une StreamCam. Les autres souris et webcams Logitech récentes devraient fonctionner, sans garantie.
 
 - L'AULA F75 se règle par son récepteur 2,4 GHz, pas encore en Bluetooth ni par câble. Ses touches ne sont pas réattribuables.
 - L'égaliseur du casque n'est pas proposé : le casque accepte la commande, mais ne l'applique pas.

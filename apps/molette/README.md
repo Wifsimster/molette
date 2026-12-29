@@ -1,7 +1,7 @@
 # Molette
 
-A small, dark, French-language settings app for Logitech mice, headsets and
-webcams, and the AULA F75 keyboard. The interface is React and
+A small, dark, French-language settings app for Logitech mice, headsets,
+microphones and webcams, and the AULA F75 keyboard. The interface is React and
 [shadcn/ui](https://ui.shadcn.com) in a [Tauri](https://tauri.app) window. A
 background service, `molette-agent`, owns the mouse and the input hook; its
 engine lives in [`crates/`](../../crates).
@@ -12,6 +12,7 @@ engine lives in [`crates/`](../../crates).
 |---|---|---|
 | Logitech mice | agent, over IPC | buttons, gestures, per-app bindings, shortcuts, DPI, wheel, SmartShift, Easy-Switch |
 | PRO X 2 LIGHTSPEED | direct HID (`headset.rs`) | battery, sidetone, auto power-off |
+| The same headset, Yeti microphones | Windows Core Audio (`audio.rs`) | volume, mute, default device, live level |
 | AULA F75 (2.4 GHz receiver) | direct HID (`keyboard.rs`) | battery, backlight effect, colour, brightness, speed, sleep |
 | Logitech webcams | UVC (`molette-camera`) | lens and image controls, preview |
 
@@ -20,6 +21,7 @@ engine lives in [`crates/`](../../crates).
 | Path | Content |
 |---|---|
 | `~/.config/molette/config.toml` | every setting |
+| WebView2 local storage | the order of the devices in the sidebar |
 | `~/.local/share/molette/assets` | device images; nothing is downloaded |
 
 ## Develop
@@ -46,7 +48,7 @@ pnpm test
 ## Releases
 
 Every push to `main` runs [semantic-release](https://semantic-release.gitbook.io)
-once the checks pass. `feat:` and `fix:` commits produce a new version: the
+without repeating the checks its pull request passed. `feat:` and `fix:` commits produce a new version: the
 workflow builds an MSI for x64 (`scripts/release.mjs`), signs it for the updater,
 and publishes it with `latest.json`. The version only exists in the release; the
 repository keeps `0.0.0`.

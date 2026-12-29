@@ -1,3 +1,4 @@
+import { AudioSection, useAudio } from "@/components/audio-section"
 import { BatteryLabel } from "@/components/battery"
 import { PageHeader } from "@/components/page-header"
 import { Row, Section, SliderRow } from "@/components/row"
@@ -27,6 +28,7 @@ export function HeadsetPage({ headset }: { headset: Headset }) {
     headset.id,
   ])
   const { value } = settings
+  const audio = useAudio(headset.name)
 
   const show = (change: Partial<HeadsetSettings>) =>
     value && settings.setValue({ ...value, ...change })
@@ -56,38 +58,46 @@ export function HeadsetPage({ headset }: { headset: Headset }) {
             Allumez le casque pour lire ses réglages.
           </p>
         ) : value ? (
-          <Section title="Casque">
-            {value.sidetone !== null && (
-              <SliderRow
-                label="Retour micro"
-                help="Fait entendre votre propre voix dans le casque. Utile pour ne pas parler trop fort quand les coussinets isolent bien."
-                value={value.sidetone}
-                min={0}
-                max={100}
-                format={(level) => `${level} %`}
-                onChange={(sidetone) => show({ sidetone })}
-                onCommit={(sidetone) =>
-                  void write(
-                    { sidetone },
-                    api.setHeadsetSidetone(headset.id, sidetone)
-                  )
-                }
-              />
-            )}
+          <div className="space-y-8">
+            <AudioSection title="Écoute" flow="output" audio={audio} />
+            <AudioSection title="Micro" flow="input" audio={audio}>
+              {value.sidetone !== null && (
+                <SliderRow
+                  label="Retour micro"
+                  help="Fait entendre votre propre voix dans le casque. Utile pour ne pas parler trop fort quand les coussinets isolent bien."
+                  value={value.sidetone}
+                  min={0}
+                  max={100}
+                  format={(level) => `${level} %`}
+                  onChange={(sidetone) => show({ sidetone })}
+                  onCommit={(sidetone) =>
+                    void write(
+                      { sidetone },
+                      api.setHeadsetSidetone(headset.id, sidetone)
+                    )
+                  }
+                />
+              )}
+            </AudioSection>
             {value.sleepMinutes !== null && (
-              <SleepRow
-                minutes={value.sleepMinutes}
-                onChange={(sleepMinutes) =>
-                  void write(
-                    { sleepMinutes },
-                    api.setHeadsetSleep(headset.id, sleepMinutes)
-                  )
-                }
-              />
+              <Section title="Batterie">
+                <SleepRow
+                  minutes={value.sleepMinutes}
+                  onChange={(sleepMinutes) =>
+                    void write(
+                      { sleepMinutes },
+                      api.setHeadsetSleep(headset.id, sleepMinutes)
+                    )
+                  }
+                />
+              </Section>
             )}
-          </Section>
+          </div>
         ) : (
-          <Unreadable device={{ name: headset.name, online }} reading={settings} />
+          <Unreadable
+            device={{ name: headset.name, online }}
+            reading={settings}
+          />
         )}
       </div>
     </div>
@@ -124,7 +134,10 @@ function SleepRow({
     (a, b) => a - b
   )
   return (
-    <Row label="Extinction automatique" help="Le casque s’éteint seul après ce délai sans être utilisé, pour économiser sa batterie.">
+    <Row
+      label="Extinction automatique"
+      help="Le casque s’éteint seul après ce délai sans être utilisé, pour économiser sa batterie."
+    >
       <Select
         value={String(minutes)}
         onValueChange={(next) => onChange(Number(next))}
