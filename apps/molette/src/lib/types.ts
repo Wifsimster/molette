@@ -1,0 +1,171 @@
+/** The web view's side of `src-tauri/src/view.rs`. */
+
+export type LinkStatus =
+  | "connecting"
+  | "connected"
+  | "unreachable"
+  | "agentOlder"
+  | "agentNewer"
+
+/** An OpenLogi action as serde writes it: `"Copy"` or `{ CustomShortcut: "Ctrl+C" }`. */
+export type ActionValue = string | { [variant: string]: unknown }
+
+export interface ActionRef {
+  value: ActionValue
+  /** English label, for actions without a translation. */
+  label: string
+}
+
+export interface CatalogEntry extends ActionRef {
+  category: string
+}
+
+export type Direction = "Up" | "Down" | "Left" | "Right" | "Click"
+
+export type Binding =
+  | { kind: "single"; action: ActionRef }
+  | { kind: "gesture"; directions: Record<Direction, ActionRef> }
+  | { kind: "advanced"; action: ActionRef }
+
+export interface ButtonInfo {
+  id: string
+  gestureCapable: boolean
+  isDefault: boolean
+  binding: Binding
+}
+
+export interface Hotspot {
+  x: number
+  y: number
+  buttons: string[]
+}
+
+export interface Battery {
+  percentage: number | null
+  level: "Critical" | "Low" | "Good" | "Full" | "Unknown"
+  status: string
+}
+
+export interface Profile {
+  app: string
+  overrides: Record<string, ActionRef>
+}
+
+export interface Capabilities {
+  pointer: boolean
+  scroll_inversion: boolean
+  hires_wheel: boolean
+  thumbwheel: boolean
+  easy_switch: boolean
+}
+
+export interface ScrollSettings {
+  invert: boolean
+  highResolution: boolean | null
+  smoothWheel: boolean
+  thumbwheelSensitivity: number
+}
+
+export interface Device {
+  key: string
+  name: string
+  modelName: string
+  kind: string
+  online: boolean
+  enabled: boolean
+  settingsRevision: number
+  connection: string | null
+  battery: Battery | null
+  capabilities: Capabilities
+  hotspots: Hotspot[]
+  buttons: ButtonInfo[]
+  profiles: Profile[]
+  dpiPresets: number[]
+  scroll: ScrollSettings
+}
+
+export interface AppRef {
+  id: string
+  name: string
+}
+
+export interface Settings {
+  launchAtLogin: boolean
+  showInTray: boolean
+  lowBatteryNotifications: boolean
+  lockKeyNotifications: boolean
+  captureMouseEvents: boolean
+  autoDownloadAssets: boolean
+}
+
+export interface AppState {
+  link: LinkStatus
+  agentVersion: string | null
+  hookInstalled: boolean
+  scanning: boolean
+  configError: string | null
+  devices: Device[]
+  recentApps: AppRef[]
+  settings: Settings
+}
+
+export interface Dpi {
+  current: number
+  min: number
+  max: number
+  step: number
+}
+
+export interface WheelSettings {
+  ratchet: boolean
+  /** `null`: the wheel never releases by itself. */
+  threshold: number | null
+  torque: number | null
+}
+
+export interface HostSlot {
+  index: number
+  paired: boolean
+  name: string | null
+}
+
+export interface Hosts {
+  current: number | null
+  slots: HostSlot[]
+}
+
+export interface Camera {
+  id: string
+  key: string
+  name: string
+  model: string
+  maxResolution: [number, number] | null
+  maxFps: number | null
+}
+
+export interface CameraControl {
+  name: string
+  min: number
+  max: number
+  default: number
+  value: number
+  auto: { name: string; on: boolean } | null
+}
+
+export interface Headset {
+  id: string
+  name: string
+  /** Null while the headset is switched off. */
+  battery: { percentage: number; charging: boolean } | null
+}
+
+/** A setting the model lacks is null. */
+export interface HeadsetSettings {
+  sidetone: number | null
+  sleepMinutes: number | null
+}
+
+export interface AppError {
+  code: string
+  message: string
+}
