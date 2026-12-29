@@ -1,7 +1,8 @@
-import { invoke } from "@tauri-apps/api/core"
+import { Channel, invoke } from "@tauri-apps/api/core"
 import type {
   ActionValue,
   AppState,
+  AudioEndpoint,
   BatteryAlert,
   Camera,
   CameraControl,
@@ -12,6 +13,7 @@ import type {
   Keyboard,
   KeyboardChange,
   KeyboardSettings,
+  Microphone,
   HeadsetSettings,
   Hosts,
   ScrollSettings,
@@ -89,6 +91,18 @@ export const api = {
     invoke<void>("set_headset_sidetone", { id, level }),
   setHeadsetSleep: (id: string, minutes: number) =>
     invoke<void>("set_headset_sleep", { id, minutes }),
+
+  microphones: () => invoke<Microphone[]>("list_microphones"),
+  readAudio: (name: string) => invoke<AudioEndpoint[]>("read_audio", { name }),
+  setVolume: (id: string, percent: number) =>
+    invoke<void>("set_audio_volume", { id, percent }),
+  setMuted: (id: string, muted: boolean) =>
+    invoke<void>("set_audio_muted", { id, muted }),
+  setDefault: (id: string) => invoke<void>("set_audio_default", { id }),
+  /** Resolves once the microphone is no longer watched. */
+  watchMicrophone: (id: string, onLevel: (level: number) => void) =>
+    invoke<void>("watch_microphone", { id, onLevel: new Channel(onLevel) }),
+  unwatchMicrophone: () => invoke<void>("unwatch_microphone"),
 
   keyboards: () => invoke<Keyboard[]>("list_keyboards"),
   readKeyboard: (id: string) =>

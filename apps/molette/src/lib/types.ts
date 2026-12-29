@@ -175,6 +175,21 @@ export interface HeadsetSettings {
   sleepMinutes: number | null
 }
 
+export interface Microphone {
+  id: string
+  name: string
+}
+
+/** The sound going to a device, or coming from it. */
+export interface AudioEndpoint {
+  id: string
+  flow: "output" | "input"
+  /** In percent. */
+  volume: number
+  muted: boolean
+  default: boolean
+}
+
 export interface Keyboard {
   id: string
   name: string

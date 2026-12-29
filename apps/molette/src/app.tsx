@@ -1,11 +1,19 @@
-import { Headphones, Keyboard, Mouse, Settings2, Video } from "lucide-react"
-import { useEffect, useState, type ReactNode } from "react"
-import { BatteryIcon } from "@/components/battery"
+import {
+  Headphones,
+  Keyboard,
+  Mic,
+  Mouse,
+  Settings2,
+  Video,
+} from "lucide-react"
+import { useEffect, useState } from "react"
 import { CameraPage } from "@/components/camera-page"
+import { DeviceNav, NavItem, type NavDevice } from "@/components/device-nav"
 import { DevicePage } from "@/components/device-page"
 import { HeadsetPage } from "@/components/headset-page"
 import { KeyboardPage } from "@/components/keyboard-page"
 import { Logo } from "@/components/logo"
+import { MicrophonePage } from "@/components/microphone-page"
 import { SettingsPage } from "@/components/settings-page"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -13,6 +21,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { attempt, useAppState, useReading } from "@/hooks"
 import { api } from "@/lib/api"
 import { chargeOf } from "@/lib/battery"
+import { inOrder, loadOrder, reorder, saveOrder } from "@/lib/order"
 import type { AppState } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -31,16 +40,21 @@ export function App() {
   const catalog = useReading(api.catalog, true, [])
   const cameras = useReading(api.cameras, true, [])
   const headsets = useReading(api.headsets, true, [])
+  const microphones = useReading(api.microphones, true, [])
   const keyboards = useReading(api.keyboards, true, [])
   const [chosen, setChosen] = useState<string | null>(null)
+  const [order, setOrder] = useState(loadOrder)
+  const [dragging, setDragging] = useState(false)
 
   const { reload: rescanCameras } = cameras
   const { reload: rescanHeadsets } = headsets
+  const { reload: rescanMicrophones } = microphones
   const { reload: rescanKeyboards } = keyboards
   useEffect(() => {
     const rescan = () => {
       rescanCameras()
       rescanHeadsets()
+      rescanMicrophones()
       rescanKeyboards()
     }
     window.addEventListener("focus", rescan)
@@ -51,93 +65,89 @@ export function App() {
       window.removeEventListener("focus", rescan)
       clearInterval(timer)
     }
-  }, [rescanCameras, rescanHeadsets, rescanKeyboards])
+  }, [rescanCameras, rescanHeadsets, rescanMicrophones, rescanKeyboards])
 
   if (!state) return null
 
   const { devices } = state
   const webcams = cameras.value ?? []
   const audio = headsets.value ?? []
+  const recording = microphones.value ?? []
   const typing = keyboards.value ?? []
-  const pages = [
-    ...devices.map((d) => d.key),
-    ...typing.map((k) => k.id),
-    ...audio.map((h) => h.id),
-    ...webcams.map((c) => c.id),
+  const listed: NavDevice[] = [
+    ...devices.map((d) => ({
+      id: d.key,
+      slot: d.key,
+      name: d.name,
+      icon: ICONS[d.kind] ?? Mouse,
+      charge: d.online && d.battery ? chargeOf(d.battery) : null,
+    })),
+    ...typing.map((k) => ({
+      id: k.id,
+      slot: k.name,
+      name: k.name,
+      icon: Keyboard,
+      charge: k.online
+        ? { ...k.battery, fill: k.battery.percentage ?? 100 }
+        : null,
+    })),
+    ...audio.map((h) => ({
+      id: h.id,
+      slot: h.model,
+      name: h.name.replace(/ LIGHTSPEED$/, ""),
+      icon: Headphones,
+      charge: h.battery && { ...h.battery, fill: h.battery.percentage },
+    })),
+    ...recording.map((m) => ({
+      id: m.id,
+      slot: m.id,
+      name: m.name,
+      icon: Mic,
+      charge: null,
+    })),
+    ...webcams.map((c) => ({
+      id: c.id,
+      slot: c.name,
+      name: c.name.replace(/^Logitech /, ""),
+      icon: Video,
+      charge: null,
+    })),
   ]
+  const sorted = inOrder(listed, order)
   const page =
-    chosen === SETTINGS || (chosen && pages.includes(chosen))
+    chosen === SETTINGS || listed.some((d) => d.id === chosen)
       ? chosen
-      : pages[0]
+      : // Not the first on screen, which moves while dragging.
+        listed[0]?.id
   const device = devices.find((d) => d.key === page)
   const keyboard = typing.find((k) => k.id === page)
   const headset = audio.find((h) => h.id === page)
+  const microphone = recording.find((m) => m.id === page)
   const camera = webcams.find((c) => c.id === page)
 
   return (
     <div className="flex h-full">
       <nav
         aria-label="Appareils"
-        className="glider-nav relative isolate flex w-56 shrink-0 flex-col gap-0.5 border-r border-border/60 p-3"
+        className={cn(
+          "relative isolate flex w-56 shrink-0 flex-col gap-0.5 border-r border-border/60 p-3",
+          !dragging && "glider-nav"
+        )}
       >
-        {devices.map((d) => {
-          const charge = d.online && d.battery ? chargeOf(d.battery) : null
-          return (
-            <NavItem
-              key={d.key}
-              icon={ICONS[d.kind] ?? Mouse}
-              current={d.key === page}
-              onClick={() => setChosen(d.key)}
-              trailing={charge && <BatteryIcon charge={charge} />}
-            >
-              {d.name}
-            </NavItem>
-          )
-        })}
-        {typing.map((k) => (
-          <NavItem
-            key={k.id}
-            icon={Keyboard}
-            current={k.id === page}
-            onClick={() => setChosen(k.id)}
-            trailing={
-              k.online && (
-                <BatteryIcon
-                  charge={{ ...k.battery, fill: k.battery.percentage ?? 100 }}
-                />
-              )
-            }
-          >
-            {k.name}
-          </NavItem>
-        ))}
-        {audio.map((h) => (
-          <NavItem
-            key={h.id}
-            icon={Headphones}
-            current={h.id === page}
-            onClick={() => setChosen(h.id)}
-            trailing={
-              h.battery && (
-                <BatteryIcon
-                  charge={{ ...h.battery, fill: h.battery.percentage }}
-                />
-              )
-            }
-          >
-            {h.name.replace(/ LIGHTSPEED$/, "")}
-          </NavItem>
-        ))}
-        {webcams.map((c) => (
-          <NavItem
-            key={c.id}
-            icon={Video}
-            current={c.id === page}
-            onClick={() => setChosen(c.id)}
-          >
-            {c.name.replace(/^Logitech /, "")}
-          </NavItem>
-        ))}
+        <DeviceNav
+          devices={sorted}
+          page={page}
+          onOpen={setChosen}
+          onReorder={(shown) => {
+            const next = reorder(
+              order,
+              shown.map((d) => d.slot)
+            )
+            setOrder(next)
+            saveOrder(next)
+          }}
+          onDragging={setDragging}
+        />
         <div className="flex-1" />
         {state.update && <UpdateReady version={state.update} />}
         <NavItem
@@ -176,42 +186,15 @@ export function App() {
           )}
           {keyboard && <KeyboardPage key={keyboard.id} keyboard={keyboard} />}
           {headset && <HeadsetPage key={headset.id} headset={headset} />}
+          {microphone && (
+            <MicrophonePage key={microphone.id} microphone={microphone} />
+          )}
           {camera && <CameraPage key={camera.id} camera={camera} />}
           {!page && <Empty scanning={state.scanning} />}
         </div>
       </main>
       <Toaster position="bottom-right" />
     </div>
-  )
-}
-
-function NavItem({
-  icon: Icon,
-  current,
-  trailing,
-  onClick,
-  children,
-}: {
-  icon: typeof Mouse
-  current: boolean
-  trailing?: ReactNode
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-current={current ? "page" : undefined}
-      onClick={onClick}
-      className={cn(
-        "group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-        current && "text-foreground"
-      )}
-    >
-      <Icon className="size-4 shrink-0 transition-transform group-active:scale-90" />
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {trailing}
-    </button>
   )
 }
 

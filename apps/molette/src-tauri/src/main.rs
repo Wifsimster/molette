@@ -8,6 +8,7 @@
 mod agent;
 mod alerts;
 mod assets;
+mod audio;
 mod camera;
 mod commands;
 mod error;
@@ -71,6 +72,13 @@ fn main() {
             commands::read_headset,
             commands::set_headset_sidetone,
             commands::set_headset_sleep,
+            commands::list_microphones,
+            commands::read_audio,
+            commands::set_audio_volume,
+            commands::set_audio_muted,
+            commands::set_audio_default,
+            commands::watch_microphone,
+            commands::unwatch_microphone,
             commands::list_keyboards,
             commands::read_keyboard,
             commands::update_keyboard,
