@@ -1,0 +1,127 @@
+import { PageHeader } from "@/components/page-header"
+import { Row, Section, SliderRow } from "@/components/row"
+import { Button } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
+import { attempt, useReading } from "@/hooks"
+import { api } from "@/lib/api"
+import type { Headset, HeadsetSettings } from "@/lib/types"
+
+const SLEEP_MINUTES = [0, 5, 10, 15, 30, 60]
+
+function sleepLabel(minutes: number): string {
+  if (minutes === 0) return "Jamais"
+  return minutes === 60 ? "Après 1 heure" : `Après ${minutes} minutes`
+}
+
+export function HeadsetPage({ headset }: { headset: Headset }) {
+  const { battery } = headset
+  const online = battery !== null
+  const settings = useReading(() => api.readHeadset(headset.id), online, [
+    headset.id,
+  ])
+  const { value } = settings
+
+  const show = (change: Partial<HeadsetSettings>) =>
+    value && settings.setValue({ ...value, ...change })
+  const write = async (
+    change: Partial<HeadsetSettings>,
+    work: Promise<void>
+  ) => {
+    show(change)
+    if (!(await attempt(work))) settings.reload()
+  }
+  const detail = battery
+    ? `Récepteur Lightspeed · ${battery.percentage} %${battery.charging ? ", en charge" : ""}`
+    : "Éteint"
+
+  return (
+    <div className="max-w-2xl">
+      <PageHeader title={headset.name} detail={detail} />
+      <div className="space-y-8 pt-6">
+        {!online ? (
+          <p className="text-sm text-muted-foreground">
+            Allumez le casque pour lire ses réglages.
+          </p>
+        ) : value ? (
+            <Section title="Casque">
+              {value.sidetone !== null && (
+                <SliderRow
+                  label="Retour micro"
+                  help="Fait entendre votre propre voix dans le casque. Utile pour ne pas parler trop fort quand les coussinets isolent bien."
+                  value={value.sidetone}
+                  min={0}
+                  max={100}
+                  format={(level) => `${level} %`}
+                  onChange={(sidetone) => show({ sidetone })}
+                  onCommit={(sidetone) =>
+                    void write(
+                      { sidetone },
+                      api.setHeadsetSidetone(headset.id, sidetone)
+                    )
+                  }
+                />
+              )}
+              {value.sleepMinutes !== null && (
+                <SleepRow
+                  minutes={value.sleepMinutes}
+                  onChange={(sleepMinutes) =>
+                    void write(
+                      { sleepMinutes },
+                      api.setHeadsetSleep(headset.id, sleepMinutes)
+                    )
+                  }
+                />
+              )}
+            </Section>
+        ) : settings.error ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">{settings.error}.</p>
+            <Button variant="outline" size="sm" onClick={settings.reload}>
+              Réessayer
+            </Button>
+          </div>
+        ) : (
+          <Skeleton className="h-40 w-full" />
+        )}
+      </div>
+    </div>
+  )
+}
+
+function SleepRow({
+  minutes,
+  onChange,
+}: {
+  minutes: number
+  onChange: (minutes: number) => void
+}) {
+  const choices = [...new Set([...SLEEP_MINUTES, minutes])].sort(
+    (a, b) => a - b
+  )
+  return (
+    <Row label="Extinction automatique" help="Le casque s’éteint seul après ce délai sans être utilisé, pour économiser sa batterie.">
+      <Select
+        value={String(minutes)}
+        onValueChange={(next) => onChange(Number(next))}
+      >
+        <SelectTrigger aria-label="Extinction automatique" className="w-56">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {choices.map((choice) => (
+            <SelectItem key={choice} value={String(choice)}>
+              {sleepLabel(choice)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Row>
+  )
+}

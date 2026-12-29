@@ -1,0 +1,660 @@
+//! Everything the web view can ask for.
+//!
+//! A device setting is written to the hardware first and saved only once the
+//! device accepted it, so `config.toml` never holds a value it refused.
+
+use std::time::Duration;
+
+use openlogi_core::binding::{Action, Binding, ButtonId, GestureDirection, default_binding_for};
+use openlogi_core::config::{
+    Config, ConfigError, ConfigFile, ScrollResolution, SmartShift, ThumbwheelSensitivity,
+};
+use openlogi_core::device_order::PhysicalDeviceKey;
+use openlogi_core::hid::{
+    DeviceRoute, Dpi, EasySwitchHosts, SmartShiftAutoDisengage, SmartShiftMode, SmartShiftStatus,
+    TunableTorque,
+};
+use openlogi_ipc::AgentClient;
+use serde::{Deserialize, Serialize};
+use tarpc::context;
+use tauri::{AppHandle, Manager, State};
+use tokio::sync::Mutex;
+
+use crate::agent::{self, AgentLink};
+use crate::assets::{Depot, Downloads, RenderSide, model_candidates};
+use crate::camera::{self, CameraView, ControlView};
+use crate::error::AppError;
+use crate::headset::{self, HeadsetSettings, HeadsetView};
+use crate::view::{self, ActionView, AppView};
+
+type Result<T> = std::result::Result<T, AppError>;
+
+const SAVE_ATTEMPTS: u32 = 5;
+
+/// Serializes this app's own read-modify-write cycles on `config.toml`.
+#[derive(Default)]
+pub struct ConfigEdits(Mutex<()>);
+
+fn load_config() -> (Config, Option<String>) {
+    match Config::load_or_default() {
+        Ok(config) => (config, None),
+        Err(error) => (Config::ephemeral(), Some(error.to_string())),
+    }
+}
+
+/// Apply `change` to the file as it is now, save, and have the agent reload.
+///
+/// OpenLogi and the agent write the same file. The save fails rather than
+/// overwrite another writer's edit, so a conflict re-reads and tries again.
+async fn edit_config(app: &AppHandle, change: impl Fn(&mut Config)) -> Result<()> {
+    let edits = app.state::<ConfigEdits>();
+    let _guard = edits.0.lock().await;
+    let mut attempt = 0;
+    loop {
+        attempt += 1;
+        let (mut config, mut file) = ConfigFile::load_or_default()?;
+        change(&mut config);
+        match file.save(&config) {
+            Ok(()) => break,
+            Err(error) if attempt < SAVE_ATTEMPTS && is_transient(&error) => {
+                tokio::time::sleep(Duration::from_millis(60)).await;
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
+    // A stopped agent reads the file when it starts, so only a refusal matters.
+    if let Ok(client) = app.state::<AgentLink>().client() {
+        client
+            .reload_config(context::current())
+            .await?
+            .map_err(|error| AppError::new("config_error", error.message))?;
+    }
+    agent::notify(app);
+    Ok(())
+}
+
+fn is_transient(error: &ConfigError) -> bool {
+    match error {
+        ConfigError::Conflict { .. } => true,
+        ConfigError::Write { source, .. } => source.kind() == std::io::ErrorKind::WouldBlock,
+        _ => false,
+    }
+}
+
+/// [`edit_config`] for one device. A live device also records its model and
+/// route, which is what keeps it listed while it sleeps.
+async fn edit_device(app: &AppHandle, key: &str, change: impl Fn(&mut Config)) -> Result<()> {
+    let snapshot = app.state::<AgentLink>().snapshot();
+    edit_config(app, |config| {
+        if let Some(snapshot) = &snapshot {
+            let live = view::live_devices(config, snapshot);
+            if let Some(device) = live.iter().find(|device| device.key == key) {
+                if config.device_identity(key).is_none() {
+                    config.set_device_identity(key, device.identity());
+                }
+                if let Some(physical) = PhysicalDeviceKey::parse(key) {
+                    config.adopt_route(&physical, &device.route_key, device.paired.capabilities);
+                }
+            }
+        }
+        change(config);
+    })
+    .await
+}
+
+/// A connected device: how to reach it, and which saved link it is on.
+struct Target {
+    client: AgentClient,
+    route: DeviceRoute,
+    route_key: String,
+}
+
+fn target(app: &AppHandle, key: &str) -> Result<Target> {
+    let link = app.state::<AgentLink>();
+    let client = link.client()?;
+    let snapshot = link.snapshot().ok_or_else(AppError::agent_unavailable)?;
+    let (config, _) = load_config();
+    view::live_devices(&config, &snapshot)
+        .into_iter()
+        .find(|device| device.key == key && device.paired.online)
+        .map(|device| Target {
+            client,
+            route: device.route,
+            route_key: device.route_key,
+        })
+        .ok_or_else(AppError::device_not_found)
+}
+
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| AppError::new("internal", error.to_string()))
+}
+
+// ── State ────────────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn get_state(link: State<'_, AgentLink>) -> Result<AppView> {
+    let (config, error) = load_config();
+    let snapshot = link.snapshot();
+    Ok(view::app_view(
+        link.status(),
+        snapshot.as_ref(),
+        &config,
+        error,
+    ))
+}
+
+#[derive(Debug, Serialize)]
+pub struct CatalogEntry {
+    category: &'static str,
+    #[serde(flatten)]
+    action: ActionView,
+}
+
+#[tauri::command]
+pub fn action_catalog() -> Vec<CatalogEntry> {
+    Action::catalog()
+        .into_iter()
+        .map(|action| CatalogEntry {
+            category: action.category().label(),
+            action: action.into(),
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub async fn device_render(
+    app: AppHandle,
+    key: String,
+    side: RenderSide,
+) -> Result<Option<String>> {
+    let (config, _) = load_config();
+    let live = app.state::<AgentLink>().snapshot().and_then(|snapshot| {
+        view::live_devices(&config, &snapshot)
+            .into_iter()
+            .find(|device| device.key == key)
+            .and_then(|device| device.paired.model_info.clone())
+    });
+    let saved = || config.device_identity(&key)?.model_info.clone();
+    let Some(model) = live.or_else(saved) else {
+        return Ok(None);
+    };
+    render(app, model_candidates(&model), model.extended_model_id, side).await
+}
+
+#[tauri::command]
+pub async fn camera_render(app: AppHandle, model: String) -> Result<Option<String>> {
+    render(app, vec![model], 0, RenderSide::Front).await
+}
+
+async fn render(
+    app: AppHandle,
+    candidates: Vec<String>,
+    variant: u8,
+    side: RenderSide,
+) -> Result<Option<String>> {
+    let (config, _) = load_config();
+    let may_download = config.app_settings.auto_download_assets;
+    blocking(move || {
+        // New hotspots reach the UI with the next state.
+        if may_download && app.state::<Downloads>().ensure(&candidates, variant) {
+            agent::notify(&app);
+        }
+        Depot::cached(&candidates, variant)?.render(side)
+    })
+    .await
+}
+
+// ── Pointer ──────────────────────────────────────────────────────────────
+
+#[derive(Debug, Serialize)]
+pub struct DpiView {
+    current: u16,
+    min: u16,
+    max: u16,
+    step: u16,
+}
+
+#[tauri::command]
+pub async fn read_dpi(app: AppHandle, key: String) -> Result<DpiView> {
+    let target = target(&app, &key)?;
+    let info = target
+        .client
+        .read_dpi(context::current(), target.route)
+        .await??;
+    Ok(DpiView {
+        current: info.current.into_inner(),
+        min: info.capabilities.min().into_inner(),
+        max: info.capabilities.max().into_inner(),
+        step: info.capabilities.step_hint().into_inner().max(1),
+    })
+}
+
+#[tauri::command]
+pub async fn set_dpi(app: AppHandle, key: String, dpi: u16) -> Result<()> {
+    let target = target(&app, &key)?;
+    let dpi = Dpi::new(dpi);
+    target
+        .client
+        .set_dpi(context::current(), target.route, dpi)
+        .await??;
+    edit_device(&app, &key, |config| {
+        // A value saved for this link would win over the device's own.
+        match link_overrides(config, &key, &target.route_key) {
+            Some(overrides) if overrides.dpi.is_some() => overrides.dpi = Some(dpi),
+            _ => config.set_dpi(&key, dpi),
+        }
+    })
+    .await
+}
+
+fn link_overrides<'a>(
+    config: &'a mut Config,
+    key: &str,
+    route_key: &str,
+) -> Option<&'a mut openlogi_core::config::LinkOverrides> {
+    Some(
+        &mut config
+            .devices
+            .get_mut(key)?
+            .links
+            .get_mut(route_key)?
+            .overrides,
+    )
+}
+
+#[tauri::command]
+pub async fn set_dpi_presets(app: AppHandle, key: String, presets: Vec<u16>) -> Result<()> {
+    let presets: Vec<Dpi> = presets.into_iter().map(Dpi::new).collect();
+    edit_device(&app, &key, |config| {
+        config.set_dpi_presets(&key, presets.clone());
+    })
+    .await
+}
+
+// ── Wheel ────────────────────────────────────────────────────────────────
+
+/// SmartShift in the UI's terms: `threshold` is `None` when the wheel never
+/// releases by itself.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WheelSettings {
+    ratchet: bool,
+    threshold: Option<u8>,
+    torque: Option<u8>,
+}
+
+impl From<SmartShiftStatus> for WheelSettings {
+    fn from(status: SmartShiftStatus) -> Self {
+        Self {
+            ratchet: status.mode == SmartShiftMode::Ratchet,
+            threshold: status
+                .auto_disengage
+                .threshold()
+                .map(openlogi_core::hid::SmartShiftThreshold::into_inner),
+            torque: status.tunable_torque.map(TunableTorque::into_inner),
+        }
+    }
+}
+
+impl TryFrom<WheelSettings> for SmartShiftStatus {
+    type Error = AppError;
+
+    fn try_from(settings: WheelSettings) -> Result<Self> {
+        let invalid = |what: &str| AppError::new("invalid_value", format!("invalid {what}"));
+        let auto_disengage = match settings.threshold {
+            None => SmartShiftAutoDisengage::Permanent,
+            Some(value) => SmartShiftAutoDisengage::try_from(value)
+                .ok()
+                .filter(|value| SmartShift::accepts_auto_disengage(*value))
+                .ok_or_else(|| invalid("SmartShift threshold"))?,
+        };
+        Ok(Self {
+            mode: if settings.ratchet {
+                SmartShiftMode::Ratchet
+            } else {
+                SmartShiftMode::Free
+            },
+            auto_disengage,
+            tunable_torque: settings
+                .torque
+                .map(TunableTorque::try_from)
+                .transpose()
+                .map_err(|_| invalid("wheel force"))?,
+        })
+    }
+}
+
+#[tauri::command]
+pub async fn read_wheel(app: AppHandle, key: String) -> Result<WheelSettings> {
+    let target = target(&app, &key)?;
+    let status = target
+        .client
+        .read_smartshift(context::current(), target.route)
+        .await??;
+    Ok(status.into())
+}
+
+#[tauri::command]
+pub async fn set_wheel(app: AppHandle, key: String, wheel: WheelSettings) -> Result<()> {
+    let status = SmartShiftStatus::try_from(wheel)?;
+    let target = target(&app, &key)?;
+    target
+        .client
+        .set_smartshift(context::current(), target.route, status)
+        .await??;
+    edit_device(&app, &key, |config| {
+        match link_overrides(config, &key, &target.route_key) {
+            Some(overrides) if overrides.smartshift.is_some() => {
+                overrides.smartshift = Some(status.into());
+            }
+            _ => config.set_smartshift(&key, status.into()),
+        }
+    })
+    .await
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScrollPatch {
+    invert: Option<bool>,
+    high_resolution: Option<bool>,
+    smooth_wheel: Option<bool>,
+    thumbwheel_sensitivity: Option<u8>,
+}
+
+#[tauri::command]
+pub async fn set_scroll(app: AppHandle, key: String, patch: ScrollPatch) -> Result<()> {
+    let sensitivity = patch
+        .thumbwheel_sensitivity
+        .map(ThumbwheelSensitivity::try_from)
+        .transpose()
+        .map_err(|error| AppError::new("invalid_value", error.to_string()))?;
+    let route_key = target(&app, &key).ok().map(|target| target.route_key);
+    edit_device(&app, &key, |config| {
+        let resolution = patch.high_resolution.map(|high| {
+            if high {
+                ScrollResolution::High
+            } else {
+                ScrollResolution::Low
+            }
+        });
+        if let Some(invert) = patch.invert {
+            config.set_invert_scroll(&key, invert);
+        }
+        if let Some(resolution) = resolution {
+            config.set_scroll_resolution(&key, Some(resolution));
+        }
+        if let Some(overrides) = route_key
+            .as_deref()
+            .and_then(|route| link_overrides(config, &key, route))
+        {
+            if patch.invert.is_some() && overrides.invert_scroll.is_some() {
+                overrides.invert_scroll = patch.invert;
+            }
+            if resolution.is_some() && overrides.scroll_resolution.is_some() {
+                overrides.scroll_resolution = resolution;
+            }
+        }
+        if let Some(smooth) = patch.smooth_wheel {
+            config.set_smooth_wheel(&key, smooth);
+        }
+        if let Some(sensitivity) = sensitivity {
+            config.set_device_thumbwheel_sensitivity(&key, Some(sensitivity));
+        }
+    })
+    .await
+}
+
+// ── Buttons ──────────────────────────────────────────────────────────────
+
+/// Bind `button`, everywhere or in one application. In an application, no
+/// action means "same as everywhere".
+#[tauri::command]
+pub async fn set_binding(
+    app: AppHandle,
+    key: String,
+    button: ButtonId,
+    action: Option<Action>,
+    profile: Option<String>,
+) -> Result<()> {
+    edit_device(&app, &key, |config| match (&profile, &action) {
+        (Some(profile), action) => {
+            config.set_per_app_binding(&key, profile, button, action.clone());
+        }
+        (None, Some(action)) => {
+            config.set_gesture_mode(&key, button, false);
+            config.set_binding(&key, button, Binding::Single(action.clone()));
+        }
+        (None, None) => {
+            config.set_binding(&key, button, default_binding_for(button));
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_gesture_mode(
+    app: AppHandle,
+    key: String,
+    button: ButtonId,
+    enabled: bool,
+) -> Result<()> {
+    if enabled && !button.supports_gesture_mode() {
+        return Err(AppError::new(
+            "unsupported",
+            "this button cannot hold gestures",
+        ));
+    }
+    edit_device(&app, &key, |config| {
+        config.set_gesture_mode(&key, button, enabled);
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_gesture(
+    app: AppHandle,
+    key: String,
+    button: ButtonId,
+    direction: GestureDirection,
+    action: Action,
+) -> Result<()> {
+    edit_device(&app, &key, |config| {
+        config.set_gesture_direction(&key, button, direction, action.clone());
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn remove_profile(app: AppHandle, key: String, profile: String) -> Result<()> {
+    edit_device(&app, &key, |config| {
+        config.remove_app_profile(&key, &profile);
+    })
+    .await
+}
+
+// ── Device ───────────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn set_device_name(app: AppHandle, key: String, name: String) -> Result<()> {
+    let name = name.trim();
+    let name = (!name.is_empty()).then(|| name.to_owned());
+    edit_device(&app, &key, |config| {
+        config.set_device_custom_name(&key, name.clone());
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_device_enabled(app: AppHandle, key: String, enabled: bool) -> Result<()> {
+    edit_device(&app, &key, |config| {
+        config.set_device_enabled(&key, enabled);
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn read_hosts(app: AppHandle, key: String) -> Result<EasySwitchHosts> {
+    let target = target(&app, &key)?;
+    Ok(target
+        .client
+        .read_easy_switch_hosts(context::current(), target.route)
+        .await??)
+}
+
+#[tauri::command]
+pub async fn switch_host(app: AppHandle, key: String, host: u8) -> Result<()> {
+    let target = target(&app, &key)?;
+    Ok(target
+        .client
+        .switch_host(context::current(), target.route, host)
+        .await??)
+}
+
+// ── Settings ─────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsPatch {
+    launch_at_login: Option<bool>,
+    show_in_tray: Option<bool>,
+    low_battery_notifications: Option<bool>,
+    lock_key_notifications: Option<bool>,
+    capture_mouse_events: Option<bool>,
+    auto_download_assets: Option<bool>,
+}
+
+#[tauri::command]
+pub async fn set_settings(app: AppHandle, patch: SettingsPatch) -> Result<()> {
+    edit_config(&app, |config| {
+        let settings = &mut config.app_settings;
+        for (field, value) in [
+            (&mut settings.launch_at_login, patch.launch_at_login),
+            (&mut settings.show_in_menu_bar, patch.show_in_tray),
+            (
+                &mut settings.low_battery_notifications,
+                patch.low_battery_notifications,
+            ),
+            (
+                &mut settings.lock_key_notifications,
+                patch.lock_key_notifications,
+            ),
+            (
+                &mut settings.capture_mouse_events,
+                patch.capture_mouse_events,
+            ),
+            (
+                &mut settings.auto_download_assets,
+                patch.auto_download_assets,
+            ),
+        ] {
+            if let Some(value) = value {
+                *field = value;
+            }
+        }
+    })
+    .await
+}
+
+// ── Cameras ──────────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn list_cameras() -> Result<Vec<CameraView>> {
+    blocking(camera::list).await
+}
+
+#[tauri::command]
+pub async fn read_camera(id: String) -> Result<Vec<ControlView>> {
+    blocking(move || camera::controls(&id)).await?
+}
+
+/// Write one control. The UI writes without saving while a slider moves.
+#[tauri::command]
+pub async fn set_camera(
+    app: AppHandle,
+    id: String,
+    key: String,
+    name: String,
+    value: i32,
+    save: bool,
+) -> Result<()> {
+    let control = name.clone();
+    blocking(move || camera::write(&id, &control, value)).await??;
+    if save {
+        save_camera(&app, &key, &[(name.as_str(), value)]).await?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn reset_camera(app: AppHandle, id: String, key: String) -> Result<()> {
+    let written = blocking(move || camera::reset(&id)).await??;
+    save_camera(&app, &key, &written).await
+}
+
+async fn save_camera(app: &AppHandle, key: &str, values: &[(&str, i32)]) -> Result<()> {
+    edit_config(app, |config| {
+        let mut controls = config.camera_controls(key).unwrap_or_default();
+        for (name, value) in values {
+            controls.0.insert((*name).to_owned(), *value);
+        }
+        config.set_camera_controls(key, controls);
+    })
+    .await
+}
+
+// ── Headsets ─────────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn list_headsets() -> Result<Vec<HeadsetView>> {
+    blocking(headset::list).await?
+}
+
+#[tauri::command]
+pub async fn read_headset(id: String) -> Result<HeadsetSettings> {
+    blocking(move || headset::settings(&id)).await?
+}
+
+#[tauri::command]
+pub async fn set_headset_sidetone(id: String, level: u8) -> Result<()> {
+    blocking(move || headset::set_sidetone(&id, level)).await?
+}
+
+#[tauri::command]
+pub async fn set_headset_sleep(id: String, minutes: u8) -> Result<()> {
+    blocking(move || headset::set_sleep(&id, minutes)).await?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wheel(threshold: Option<u8>, torque: Option<u8>) -> WheelSettings {
+        WheelSettings {
+            ratchet: true,
+            threshold,
+            torque,
+        }
+    }
+
+    #[test]
+    fn wheel_settings_survive_the_trip_to_the_device() {
+        for settings in [wheel(Some(16), Some(50)), wheel(None, None)] {
+            let status = SmartShiftStatus::try_from(settings).expect("valid settings");
+            let back = WheelSettings::from(status);
+            assert_eq!(back.ratchet, settings.ratchet);
+            assert_eq!(back.threshold, settings.threshold);
+            assert_eq!(back.torque, settings.torque);
+        }
+    }
+
+    #[test]
+    fn values_the_config_would_refuse_never_reach_the_device() {
+        for settings in [wheel(Some(0), None), wheel(Some(16), Some(0))] {
+            let error = SmartShiftStatus::try_from(settings).expect_err("invalid settings");
+            assert_eq!(error.code, "invalid_value");
+        }
+    }
+}
