@@ -21,6 +21,21 @@ const NAMED: Record<string, string> = {
 
 const MODIFIERS = new Set(["Control", "Shift", "Alt", "Meta", "AltGraph"])
 const SYMBOLS = "-=[]\\;'`,./"
+/** What Shift makes of them on a US keyboard, in the same order. */
+const SHIFTED = '_+{}|:"~<>?'
+const SYMBOL_CODES = [
+  "Minus",
+  "Equal",
+  "BracketLeft",
+  "BracketRight",
+  "Backslash",
+  "Semicolon",
+  "Quote",
+  "Backquote",
+  "Comma",
+  "Period",
+  "Slash",
+]
 
 type KeyPress = Pick<
   KeyboardEvent,
@@ -84,5 +99,9 @@ function keyName({ key, code }: KeyPress): string | null {
   const letter = /^Key([A-Z])$/.exec(code)
   if (letter?.[1] && key.charCodeAt(0) < 32) return letter[1]
   if (key.length === 1 && SYMBOLS.includes(key)) return key
+  // Elsewhere these sit on other keys: only the US position is certain.
+  const shifted = key.length === 1 ? SHIFTED.indexOf(key) : -1
+  if (shifted >= 0 && code === SYMBOL_CODES[shifted])
+    return SYMBOLS[shifted] ?? null
   return null
 }

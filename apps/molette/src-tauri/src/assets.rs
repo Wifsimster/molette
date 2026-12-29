@@ -14,6 +14,49 @@ use molette_core::device::DeviceModelInfo;
 use molette_core::paths;
 use serde::Deserialize;
 
+/// The picture of a Yeti microphone, which the image cache does not cover:
+/// the one Logitech G HUB installed, kept in case G HUB is removed.
+pub fn microphone(name: &str) -> Option<String> {
+    let file = format!("{}.png", microphone_slug(name));
+    let kept = cache_root()?.join(&file);
+    let bytes = fs::read(&kept).ok().or_else(|| {
+        let bytes = g_hub_thumbnail(&file)?;
+        if let Err(error) = fs::write(&kept, &bytes) {
+            tracing::warn!(%error, "could not keep the microphone picture");
+        }
+        Some(bytes)
+    })?;
+    Some(data_url(&bytes))
+}
+
+/// G HUB's name for a microphone: "Yeti Classic" is `yeti_classic`, but
+/// "Yeti X" is `yetix`.
+fn microphone_slug(name: &str) -> String {
+    let words: Vec<_> = name
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let slug = words.join("_").to_ascii_lowercase();
+    if slug == "yeti_x" {
+        "yetix".into()
+    } else {
+        slug
+    }
+}
+
+/// G HUB keeps its pictures under a build number that changes with updates.
+fn g_hub_thumbnail(file: &str) -> Option<Vec<u8>> {
+    let depots = PathBuf::from(std::env::var_os("ProgramData")?).join("LGHUB/depots");
+    fs::read_dir(depots)
+        .ok()?
+        .flatten()
+        .find_map(|build| fs::read(build.path().join("core_assets/thumbnails").join(file)).ok())
+}
+
+fn data_url(png: &[u8]) -> String {
+    format!("data:image/png;base64,{}", STANDARD.encode(png))
+}
+
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RenderSide {
@@ -98,7 +141,7 @@ impl Depot {
             .chain(any)
             .filter_map(|name| safe_component_path(&self.dir, name, "asset file name").ok())
             .find_map(|path| fs::read(path).ok())?;
-        Some(format!("data:image/png;base64,{}", STANDARD.encode(bytes)))
+        Some(data_url(&bytes))
     }
 
     pub fn hotspots(&self) -> Vec<Hotspot> {
@@ -117,5 +160,16 @@ impl Depot {
                 y: assignment.marker.y,
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn microphones_are_named_as_in_g_hub() {
+        let slugs = ["Yeti Classic", "Yeti Nano", "Yeti X", r"..\Yeti"].map(microphone_slug);
+        assert_eq!(slugs, ["yeti_classic", "yeti_nano", "yetix", "yeti"]);
     }
 }

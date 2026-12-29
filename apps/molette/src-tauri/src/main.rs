@@ -16,6 +16,7 @@ mod headset;
 mod import;
 mod keyboard;
 mod mcp;
+mod recorder;
 mod update;
 mod view;
 
@@ -58,6 +59,7 @@ fn main() {
             commands::set_wheel,
             commands::set_scroll,
             commands::set_binding,
+            commands::claim_keys,
             commands::set_gesture_mode,
             commands::set_gesture,
             commands::remove_profile,
@@ -80,6 +82,7 @@ fn main() {
             commands::set_headset_sidetone,
             commands::set_headset_sleep,
             commands::list_microphones,
+            commands::microphone_render,
             commands::read_audio,
             commands::set_audio_volume,
             commands::set_audio_muted,

@@ -46,6 +46,8 @@ export const api = {
     action: ActionValue | null,
     profile: string | null
   ) => invoke<void>("set_binding", { key, button, action, profile }),
+  /** Keeps key presses from other programs while Molette is in front. */
+  claimKeys: (claim: boolean) => invoke<void>("claim_keys", { claim }),
   setGestureMode: (key: string, button: string, enabled: boolean) =>
     invoke<void>("set_gesture_mode", { key, button, enabled }),
   setGesture: (
@@ -94,6 +96,8 @@ export const api = {
     invoke<void>("set_headset_sleep", { id, minutes }),
 
   microphones: () => invoke<Microphone[]>("list_microphones"),
+  microphoneRender: (name: string) =>
+    invoke<string | null>("microphone_render", { name }),
   readAudio: (name: string) => invoke<AudioEndpoint[]>("read_audio", { name }),
   setVolume: (id: string, percent: number) =>
     invoke<void>("set_audio_volume", { id, percent }),
