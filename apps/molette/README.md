@@ -45,6 +45,27 @@ pnpm test
 (cd src-tauri && cargo test probe -- --ignored --nocapture)
 ```
 
+## MCP server
+
+`molette --mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io)
+over its standard input and output (`mcp.rs`). An assistant's program starts it with:
+
+```json
+{
+  "mcpServers": {
+    "molette": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Molette\\molette.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+It lists and reads the devices, and changes the pointer, wheel, buttons, keyboard,
+headset, sound and webcam. Buttons only take actions of the catalogue: no program,
+no text, no shortcut of one's own. Devices go by name, so serial numbers are never
+sent. An update ends the running servers, because they use the file it replaces.
+
 ## Releases
 
 Every push to `main` runs [semantic-release](https://semantic-release.gitbook.io)

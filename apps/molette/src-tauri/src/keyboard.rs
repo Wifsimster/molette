@@ -20,7 +20,7 @@
 //! known bytes changed. Never build a block from anything else.
 
 use std::collections::{BTreeMap, HashMap};
-use std::fs;
+use std::fs::{self, File};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -129,8 +129,23 @@ fn protocol(message: &str) -> AppError {
 
 // ── Commands ─────────────────────────────────────────────────────────────
 
+/// Keeps other Molette processes out until dropped: an assistant's server runs
+/// beside the app, and two writers would mix their chunks in one block.
+fn exclusive() -> Result<File> {
+    let failed = |error: String| AppError::new("internal", error);
+    let folder = paths::data_dir().map_err(|error| failed(error.to_string()))?;
+    let lock = || {
+        fs::create_dir_all(&folder)?;
+        let file = File::create(folder.join("keyboard.lock"))?;
+        file.lock()?;
+        Ok(file)
+    };
+    lock().map_err(|error: std::io::Error| failed(error.to_string()))
+}
+
 pub fn list() -> Result<Vec<KeyboardView>> {
     let mut bus = BUS.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = exclusive()?;
     let known = bus.get_or_insert_default();
     let api = HidApi::new()?;
     Ok(api
@@ -197,6 +212,7 @@ fn is_receiver(info: &DeviceInfo) -> bool {
 
 fn with_receiver<T>(id: &str, work: impl FnOnce(&Receiver) -> Result<T>) -> Result<T> {
     let _bus = BUS.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = exclusive()?;
     let api = HidApi::new()?;
     let info = api
         .device_list()

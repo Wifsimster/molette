@@ -68,13 +68,21 @@ Zoom, cadrage, mise au point et image de la webcam, avec un aperçu qui ne s'all
 
 <img src="apps/molette/docs/webcam.png" width="720" alt="Réglages de la webcam StreamCam">
 
+### Demander à votre assistant
+
+« Baisse un peu le volume du casque », « mets le clavier en mode Mac » : un assistant compatible MCP, comme Claude, peut lire et changer les réglages de vos appareils. Dans les réglages de Molette, copiez la configuration, puis collez-la dans la sienne.
+
+<img src="apps/molette/docs/mcp.png" width="720" alt="Réglages de Molette, avec la configuration du serveur MCP à copier">
+
+L'assistant lance Molette sur votre PC, sans rien ouvrir sur le réseau. Il voit les noms, les réglages et les batteries de vos appareils. Il ne peut ni associer un bouton à un programme ou à un texte, ni couper votre souris.
+
 ## Installer
 
 **[Télécharger Molette pour Windows](https://github.com/Wifsimster/molette/releases/latest/download/Molette_x64.msi)** (Windows 10 ou 11, 64 bits Intel ou AMD).
 
 L'installation se fait pour votre session, sans mot de passe administrateur. Windows peut afficher un avertissement au premier lancement, car l'installateur n'a pas de certificat commercial.
 
-**Les mises à jour se font toutes seules.** Molette cherche une nouvelle version toutes les 15 minutes et l'installe quand sa fenêtre est fermée. Vous pouvez couper cette recherche dans les réglages : c'est le seul accès à Internet de Molette.
+**Les mises à jour se font toutes seules.** Molette cherche une nouvelle version toutes les 15 minutes et l'installe quand sa fenêtre est fermée. Vous pouvez couper cette recherche dans les réglages : c'est le seul accès à Internet de Molette. Une mise à jour arrête aussi le serveur MCP : relancez-le depuis votre assistant.
 
 ## Où en est le projet
 

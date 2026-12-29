@@ -20,6 +20,7 @@ molette-assets = { path = "../../../crates/molette-assets" }
 molette-camera = { path = "../../../crates/molette-camera" }
 molette-core = { path = "../../../crates/molette-core", features = ["logging"] }
 molette-ipc = { path = "../../../crates/molette-ipc" }
+rmcp = { version = "3.17", default-features = false, features = ["macros", "server", "transport-io"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tarpc = { version = "0.38", features = ["tokio1"] }

@@ -30,6 +30,7 @@ use crate::camera::{self, CameraView, ControlView};
 use crate::error::AppError;
 use crate::headset::{self, HeadsetSettings, HeadsetView};
 use crate::keyboard::{self, KeyboardChange, KeyboardSettings, KeyboardView};
+use crate::mcp;
 use crate::update::{self, Updates};
 use crate::view::{self, ActionView, AppView};
 
@@ -205,8 +206,8 @@ async fn render(candidates: Vec<String>, variant: u8, side: RenderSide) -> Resul
 #[derive(Debug, Serialize)]
 pub struct DpiView {
     current: u16,
-    min: u16,
-    max: u16,
+    pub min: u16,
+    pub max: u16,
     step: u16,
 }
 
@@ -274,7 +275,7 @@ pub async fn set_dpi_presets(app: AppHandle, key: String, presets: Vec<u16>) -> 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WheelSettings {
-    ratchet: bool,
+    pub ratchet: bool,
     threshold: Option<u8>,
     torque: Option<u8>,
 }
@@ -349,13 +350,13 @@ pub async fn set_wheel(app: AppHandle, key: String, wheel: WheelSettings) -> Res
     .await
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScrollPatch {
-    invert: Option<bool>,
-    high_resolution: Option<bool>,
-    smooth_wheel: Option<bool>,
-    thumbwheel_sensitivity: Option<u8>,
+    pub invert: Option<bool>,
+    pub high_resolution: Option<bool>,
+    pub smooth_wheel: Option<bool>,
+    pub thumbwheel_sensitivity: Option<u8>,
 }
 
 #[tauri::command]
@@ -579,6 +580,12 @@ pub fn battery_alerts(alerts: State<'_, Alerts>) -> Vec<Alert> {
 #[tauri::command]
 pub async fn dismiss_battery_alerts(app: AppHandle) -> Result<()> {
     alerts::dismiss(&app).map_err(|error| AppError::new("alert_error", error.to_string()))
+}
+
+/// What to paste in an assistant's configuration for it to reach Molette.
+#[tauri::command]
+pub fn mcp_config() -> Result<String> {
+    mcp::client_config().map_err(|error| AppError::new("internal", error.to_string()))
 }
 
 /// Install the downloaded update now and come back.

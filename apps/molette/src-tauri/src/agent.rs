@@ -28,6 +28,7 @@ const ATTEMPTS_PER_SPAWN: u32 = 15;
 
 const AGENT: &str = "molette-agent.exe";
 const OVERLAY: &str = "molette-overlay.exe";
+const APP: &str = "molette.exe";
 /// How long the agent gets to hand the mouse back to its firmware.
 const FAREWELL: Duration = Duration::from_secs(2);
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -196,6 +197,9 @@ pub fn stop() {
     end(&["/IM", AGENT]);
     std::thread::sleep(FAREWELL);
     end(&["/F", "/IM", AGENT, "/IM", OVERLAY]);
+    // The servers that assistants started run the app's own file.
+    let others = format!("PID ne {}", std::process::id());
+    end(&["/F", "/IM", APP, "/FI", &others]);
 }
 
 fn end(args: &[&str]) {

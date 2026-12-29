@@ -15,6 +15,7 @@ mod error;
 mod headset;
 mod import;
 mod keyboard;
+mod mcp;
 mod update;
 mod view;
 
@@ -26,15 +27,20 @@ pub const BACKGROUND_ARG: &str = "--background";
 fn main() {
     molette_core::logging::init_stderr();
     import::run();
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+    let serves_assistant = std::env::args().any(|arg| arg == mcp::ARG);
+    let mut builder = tauri::Builder::default();
+    // Each assistant starts its own server, beside the app.
+    if !serves_assistant {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if in_background(args) {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { check(&app).await });
             } else {
                 show_window(app);
             }
-        }))
+        }));
+    }
+    let app = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(agent::AgentLink::default())
         .manage(update::Updates::default())
@@ -63,6 +69,7 @@ fn main() {
             commands::try_battery_alert,
             commands::battery_alerts,
             commands::dismiss_battery_alerts,
+            commands::mcp_config,
             commands::install_update,
             commands::list_cameras,
             commands::read_camera,
@@ -83,9 +90,11 @@ fn main() {
             commands::read_keyboard,
             commands::update_keyboard,
         ])
-        .setup(|app| {
+        .setup(move |app| {
             let app = app.handle().clone();
-            if in_background(std::env::args()) {
+            if serves_assistant {
+                tauri::async_runtime::spawn(mcp::run(app));
+            } else if in_background(std::env::args()) {
                 tauri::async_runtime::spawn(run_in_background(app));
             } else {
                 show_window(&app);
