@@ -12,6 +12,7 @@ mod audio;
 mod camera;
 mod commands;
 mod error;
+mod frame;
 mod headset;
 mod import;
 mod keyboard;
@@ -72,6 +73,7 @@ fn main() {
             commands::battery_alerts,
             commands::dismiss_battery_alerts,
             commands::mcp_config,
+            commands::check_update,
             commands::install_update,
             commands::list_cameras,
             commands::read_camera,
@@ -138,7 +140,10 @@ fn show_window(app: &AppHandle) {
         return;
     };
     match WebviewWindowBuilder::from_config(app, config).and_then(WebviewWindowBuilder::build) {
-        Ok(_) => drop(tauri::async_runtime::spawn(agent::run(app.clone()))),
+        Ok(window) => {
+            frame::blend(&window);
+            drop(tauri::async_runtime::spawn(agent::run(app.clone())));
+        }
         Err(error) => tracing::error!(%error, "could not open the window"),
     }
 }

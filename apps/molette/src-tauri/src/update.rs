@@ -19,6 +19,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::UpdaterExt;
 use tracing::{info, warn};
 
+use crate::error::AppError;
 use crate::{BACKGROUND_ARG, agent};
 
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_mins(10);
@@ -53,21 +54,41 @@ impl Updates {
 pub async fn check(app: &AppHandle) {
     let enabled =
         Config::load_or_default().is_ok_and(|config| config.app_settings.auto_install_updates);
-    // A build that no MSI installed has nothing to replace.
-    let installed = tauri::utils::platform::bundle_type() == Some(BundleType::Msi);
-    if !enabled || !installed {
+    if !enabled || !replaceable() {
         return;
     }
+    let state = app.state::<Updates>();
+    let Ok(_guard) = state.checking.try_lock() else {
+        return;
+    };
     if let Err(error) = download(app).await {
         warn!(%error, "could not check for updates");
     }
 }
 
+/// The same because the user asks, even with automatic updates off. Returns the
+/// version ready to install, or `None` when this one is the latest.
+pub async fn check_now(app: &AppHandle) -> Result<Option<String>, AppError> {
+    if !replaceable() {
+        return Err(AppError::new("not_installed", "no MSI installed this copy"));
+    }
+    let state = app.state::<Updates>();
+    // A check already under way answers the question too: wait for it.
+    let _guard = state.checking.lock().await;
+    download(app)
+        .await
+        .map_err(|error| AppError::new("update_error", error.to_string()))?;
+    Ok(state.ready_version())
+}
+
+/// A build that no MSI installed has nothing to replace.
+fn replaceable() -> bool {
+    tauri::utils::platform::bundle_type() == Some(BundleType::Msi)
+}
+
+/// The caller holds `Updates::checking`.
 async fn download(app: &AppHandle) -> Result<(), Error> {
     let state = app.state::<Updates>();
-    let Ok(_guard) = state.checking.try_lock() else {
-        return Ok(());
-    };
     let updater = app.updater_builder().timeout(DOWNLOAD_TIMEOUT).build()?;
     let Some(update) = updater.check().await? else {
         return Ok(());

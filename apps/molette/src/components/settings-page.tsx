@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { toast } from "sonner"
 import { Logo } from "@/components/logo"
 import { PageHeader } from "@/components/page-header"
@@ -96,6 +97,7 @@ export function SettingsPage({
               {LINK[state.link]}
             </span>
           </Row>
+          <UpdateRow ready={state.update} />
           <Row
             label={`Molette ${state.version}`}
             hint="Logiciel libre sous licence MIT, sans lien avec Logitech"
@@ -105,5 +107,38 @@ export function SettingsPage({
         </Section>
       </div>
     </div>
+  )
+}
+
+function UpdateRow({ ready }: { ready: string | null }) {
+  const [checking, setChecking] = useState(false)
+  const [latest, setLatest] = useState(false)
+
+  const check = async () => {
+    setChecking(true)
+    setLatest(false)
+    await attempt(
+      api.checkUpdate().then((version) => setLatest(version === null))
+    )
+    setChecking(false)
+  }
+
+  const hint = ready
+    ? `Molette ${ready} est prêt. Il s’installe à la fermeture de la fenêtre.`
+    : latest
+      ? "Vous avez la dernière version"
+      : undefined
+
+  return (
+    <Row label="Mise à jour" hint={hint}>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={checking}
+        onClick={() => void check()}
+      >
+        {checking ? "Recherche…" : "Rechercher"}
+      </Button>
+    </Row>
   )
 }

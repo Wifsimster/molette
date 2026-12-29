@@ -20,13 +20,13 @@ Régler une souris, un clavier, un casque, un micro et une webcam demande souven
 
 ### Donner le rôle de votre choix à chaque bouton
 
-Une action toute prête, un texte à saisir, une application à ouvrir ou une combinaison de touches. `Ctrl + A` part d'un coup, `Ctrl + Maj` reste enfoncé tant que vous tenez le bouton. Chaque application peut avoir ses propres réglages.
+Une action toute prête, un texte à saisir, une application à ouvrir ou une combinaison de touches. `Ctrl + A` part d'un coup, `Ctrl + Maj` reste enfoncé tant que vous tenez le bouton. Un raccourci déjà pris par un autre programme, comme une dictée vocale, s'enregistre aussi. Chaque application peut avoir ses propres réglages.
 
 <img src="apps/molette/docs/shortcut.png" width="720" alt="Enregistrement du raccourci Ctrl + Maj sur un bouton de la souris">
 
 ### Comprendre un réglage avant d'y toucher
 
-L'écran ne montre que l'essentiel. Une bulle « i » explique le reste en une ou deux phrases.
+L'écran ne montre que l'essentiel. Une bulle « i » explique le reste en une ou deux phrases. Dans la barre latérale, faites glisser vos appareils pour les ranger dans l'ordre qui vous convient.
 
 <img src="apps/molette/docs/wheel.png" width="720" alt="Réglages de la molette, avec l'explication de SmartShift">
 
@@ -82,7 +82,7 @@ L'assistant lance Molette sur votre PC, sans rien ouvrir sur le réseau. Il voit
 
 L'installation se fait pour votre session, sans mot de passe administrateur. Windows peut afficher un avertissement au premier lancement, car l'installateur n'a pas de certificat commercial.
 
-**Les mises à jour se font toutes seules.** Molette cherche une nouvelle version toutes les 15 minutes et l'installe quand sa fenêtre est fermée. Vous pouvez couper cette recherche dans les réglages : c'est le seul accès à Internet de Molette. Une mise à jour arrête aussi le serveur MCP : relancez-le depuis votre assistant.
+**Les mises à jour se font toutes seules.** Molette cherche une nouvelle version toutes les 15 minutes et l'installe quand sa fenêtre est fermée. Dans les réglages, vous pouvez lancer la recherche vous-même ou couper celle qui est automatique : c'est le seul accès à Internet de Molette. Une mise à jour arrête aussi le serveur MCP : relancez-le depuis votre assistant.
 
 ## Où en est le projet
 
@@ -90,7 +90,7 @@ Essayé sur Windows 11 avec une MX Master 3S, un AULA F75, un PRO X 2 LIGHTSPEED
 
 - L'AULA F75 se règle par son récepteur 2,4 GHz, pas encore en Bluetooth ni par câble. Ses touches ne sont pas réattribuables.
 - L'égaliseur du casque n'est pas proposé : le casque accepte la commande, mais ne l'applique pas.
-- Molette ne télécharge pas d'images d'appareils. Il affiche celles déjà présentes sur votre PC ; sinon, les réglages restent accessibles sans l'illustration.
+- Molette ne télécharge pas d'images d'appareils. Il affiche celles déjà présentes sur votre PC, comme celle du Yeti installée par Logitech G HUB ; sinon, les réglages restent accessibles sans l'illustration.
 
 Pour construire Molette vous-même, suivez le [guide technique](apps/molette/README.md).
 

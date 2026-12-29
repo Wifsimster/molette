@@ -130,7 +130,7 @@ export function App() {
       <nav
         aria-label="Appareils"
         className={cn(
-          "relative isolate flex w-56 shrink-0 flex-col gap-0.5 border-r border-border/60 p-3",
+          "relative isolate flex w-56 shrink-0 flex-col gap-0.5 border-r border-border/60 p-3 pt-1",
           !dragging && "glider-nav"
         )}
       >
@@ -161,7 +161,7 @@ export function App() {
       <main className="min-w-0 flex-1 overflow-y-auto">
         <div
           key={page}
-          className="mx-auto max-w-5xl animate-in px-10 py-9 duration-200 fade-in-0"
+          className="mx-auto max-w-5xl animate-in px-10 pt-2 pb-9 duration-200 fade-in-0"
         >
           <Problem state={state} />
           {page === SETTINGS && (
