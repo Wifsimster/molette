@@ -24,13 +24,14 @@ use tokio::sync::Mutex;
 
 use crate::agent::{self, AgentLink};
 use crate::alerts::{self, Alert, Alerts};
-use crate::assets::{Depot, RenderSide, model_candidates};
+use crate::assets::{self, Depot, RenderSide, model_candidates};
 use crate::audio::{self, EndpointView, MicrophoneView};
 use crate::camera::{self, CameraView, ControlView};
 use crate::error::AppError;
 use crate::headset::{self, HeadsetSettings, HeadsetView};
 use crate::keyboard::{self, KeyboardChange, KeyboardSettings, KeyboardView};
 use crate::mcp;
+use crate::recorder;
 use crate::update::{self, Updates};
 use crate::view::{self, ActionView, AppView};
 
@@ -663,11 +664,23 @@ pub async fn set_headset_sleep(id: String, minutes: u8) -> Result<()> {
     blocking(move || headset::set_sleep(&id, minutes)).await?
 }
 
+/// Keep key presses from other programs while a shortcut is recorded. Not
+/// async: Tauri then runs it on the main thread, as the hook requires.
+#[tauri::command]
+pub fn claim_keys(claim: bool) -> Result<()> {
+    recorder::claim_keys(claim)
+}
+
 // ── Audio ────────────────────────────────────────────────────────────────
 
 #[tauri::command]
 pub async fn list_microphones() -> Result<Vec<MicrophoneView>> {
     blocking(audio::microphones).await?
+}
+
+#[tauri::command]
+pub async fn microphone_render(name: String) -> Result<Option<String>> {
+    blocking(move || assets::microphone(&name)).await
 }
 
 /// The output and the input of the device with this name.

@@ -1,5 +1,11 @@
 import { AppWindow, ArrowLeft, Keyboard, RotateCcw, Type } from "lucide-react"
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react"
+import {
+  useEffect,
+  useId,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react"
 import { Help } from "@/components/row"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,6 +31,8 @@ import {
   sameAction,
   shortcutLabel,
 } from "@/lib/labels"
+import { attempt } from "@/hooks"
+import { api } from "@/lib/api"
 import { recordShortcut, shortcutAction, type Chord } from "@/lib/shortcut"
 import type { ActionRef, ActionValue, AppRef, CatalogEntry } from "@/lib/types"
 
@@ -184,7 +192,15 @@ function ShortcutForm({
   const [chord, setChord] = useState<Chord | null>(null)
   const [unsupported, setUnsupported] = useState(false)
   const [hold, setHold] = useState(false)
+  const [recording, setRecording] = useState(false)
   const holdId = useId()
+
+  // A program that uses the chord as its own shortcut would swallow it.
+  useEffect(() => {
+    if (!recording) return
+    void attempt(api.claimKeys(true))
+    return () => void attempt(api.claimKeys(false))
+  }, [recording])
 
   const onKeyDown = (event: KeyboardEvent) => {
     // Escape keeps closing the popover.
@@ -213,6 +229,8 @@ function ShortcutForm({
         aria-label="Raccourci à enregistrer"
         tabIndex={0}
         ref={focusOnMount}
+        onFocus={() => setRecording(true)}
+        onBlur={() => setRecording(false)}
         onKeyDown={onKeyDown}
         className="flex h-16 items-center justify-center rounded-lg border bg-input/30 text-sm outline-none focus:border-ring"
       >

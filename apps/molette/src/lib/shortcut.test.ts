@@ -38,6 +38,17 @@ describe("recordShortcut", () => {
     expect(press("F13", "F13")).toEqual({ modifiers: [], key: "F13" })
   })
 
+  it("records symbols, also when Shift changes the character", () => {
+    const shift = { ctrlKey: true, shiftKey: true }
+    expect(press("`", "Backquote", { ctrlKey: true })).toEqual({ modifiers: ["Ctrl"], key: "`" })
+    expect(press("~", "Backquote", shift)).toEqual({ modifiers: ["Ctrl", "Shift"], key: "`" })
+    expect(press("?", "Slash", shift)).toEqual({ modifiers: ["Ctrl", "Shift"], key: "/" })
+  })
+
+  it("does not guess a symbol another layout moved", () => {
+    expect(press("?", "KeyM", { shiftKey: true })).toBeNull()
+  })
+
   it("refuses characters the agent cannot send", () => {
     expect(press("ù", "Quote")).toBeNull()
   })
