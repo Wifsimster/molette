@@ -8,7 +8,7 @@ export function Unreadable({
   device,
   reading,
 }: {
-  device: Device
+  device: Pick<Device, "name" | "online">
   reading: Pick<Reading<unknown>, "error" | "reload">
 }) {
   if (!device.online) {

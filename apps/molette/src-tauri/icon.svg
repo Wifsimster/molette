@@ -1,8 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <rect x="64" y="64" width="896" height="896" rx="208" fill="#171717"/>
-  <rect x="76" y="76" width="872" height="872" rx="196" fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="24"/>
-  <rect x="372" y="232" width="280" height="560" rx="140" fill="#fafafa"/>
-  <g stroke="#171717" stroke-width="36" stroke-linecap="round">
-    <path d="M462 392h100M462 472h100M462 552h100M462 632h100"/>
+  <rect x="72" y="72" width="880" height="880" rx="200" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="16"/>
+  <!-- The ridges of a scroll wheel seen from the front. -->
+  <g fill="#fff">
+    <rect x="357" y="183" width="310" height="45" rx="23" fill-opacity="0.55"/>
+    <rect x="317" y="264" width="390" height="119" rx="59" fill-opacity="0.88"/>
+    <rect x="302" y="439" width="420" height="147" rx="73" fill-opacity="1.00"/>
+    <rect x="317" y="642" width="390" height="119" rx="59" fill-opacity="0.88"/>
+    <rect x="357" y="795" width="310" height="45" rx="23" fill-opacity="0.55"/>
   </g>
 </svg>

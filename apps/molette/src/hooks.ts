@@ -84,3 +84,36 @@ export function useReading<T>(
   const reload = useCallback(() => setTick((n) => n + 1), [])
   return { value, error, setValue, reload }
 }
+
+/**
+ * The keys held down, by physical position, while this window has the focus.
+ * Molette never listens to what is typed elsewhere.
+ */
+export function usePressedKeys(): ReadonlySet<string> {
+  const [pressed, setPressed] = useState<ReadonlySet<string>>(new Set())
+
+  useEffect(() => {
+    const press = ({ code, repeat }: KeyboardEvent) => {
+      if (!repeat) setPressed((keys) => new Set(keys).add(code))
+    }
+    const release = ({ code }: KeyboardEvent) =>
+      setPressed((keys) => {
+        const next = new Set(keys)
+        next.delete(code)
+        return next
+      })
+    // A key released in another window is never reported here.
+    const clear = () => setPressed(new Set())
+    // Captured, because open menus keep keys to themselves.
+    window.addEventListener("keydown", press, true)
+    window.addEventListener("keyup", release, true)
+    window.addEventListener("blur", clear)
+    return () => {
+      window.removeEventListener("keydown", press, true)
+      window.removeEventListener("keyup", release, true)
+      window.removeEventListener("blur", clear)
+    }
+  }, [])
+
+  return pressed
+}

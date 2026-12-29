@@ -124,7 +124,7 @@ async function openCamera(name: string): Promise<MediaStream> {
 /** The live image, opened only on request: it turns the camera light on. */
 function Preview({ camera }: { camera: Camera }) {
   const [stream, setStream] = useState<MediaStream | null>(null)
-  const image = useReading(() => api.cameraRender(camera.model), true, [
+  const image = useReading(() => api.modelRender(camera.model), true, [
     camera.model,
   ])
 

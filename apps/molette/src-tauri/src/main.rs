@@ -1,8 +1,8 @@
 //! Molette: a React settings app for the OpenLogi agent.
 //!
 //! The agent keeps owning the hardware and the input hook. This process only
-//! speaks its IPC, edits the shared `config.toml`, and drives webcams
-//! and Lightspeed headsets, which the agent leaves alone.
+//! speaks its IPC, edits the shared `config.toml`, and drives webcams,
+//! Lightspeed headsets and an AULA keyboard, which the agent leaves alone.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agent;
@@ -11,6 +11,7 @@ mod camera;
 mod commands;
 mod error;
 mod headset;
+mod keyboard;
 mod view;
 
 use tauri::Manager;
@@ -31,7 +32,7 @@ fn main() {
             commands::get_state,
             commands::action_catalog,
             commands::device_render,
-            commands::camera_render,
+            commands::model_render,
             commands::read_dpi,
             commands::set_dpi,
             commands::set_dpi_presets,
@@ -55,6 +56,9 @@ fn main() {
             commands::read_headset,
             commands::set_headset_sidetone,
             commands::set_headset_sleep,
+            commands::list_keyboards,
+            commands::read_keyboard,
+            commands::update_keyboard,
         ])
         .setup(|app| {
             tauri::async_runtime::spawn(agent::run(app.handle().clone()));

@@ -1,6 +1,6 @@
+import { BatteryLabel } from "@/components/battery"
 import { PageHeader } from "@/components/page-header"
 import { Row, Section, SliderRow } from "@/components/row"
-import { Button } from "@/components/ui/button"
 import {
   Select,
   SelectContent,
@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Unreadable } from "@/components/unreadable"
 import { attempt, useReading } from "@/hooks"
 import { api } from "@/lib/api"
 import type { Headset, HeadsetSettings } from "@/lib/types"
@@ -37,60 +37,78 @@ export function HeadsetPage({ headset }: { headset: Headset }) {
     show(change)
     if (!(await attempt(work))) settings.reload()
   }
-  const detail = battery
-    ? `Récepteur Lightspeed · ${battery.percentage} %${battery.charging ? ", en charge" : ""}`
-    : "Éteint"
+  const detail = battery ? (
+    <>
+      Récepteur Lightspeed
+      <BatteryLabel charge={{ ...battery, fill: battery.percentage }} />
+    </>
+  ) : (
+    "Éteint"
+  )
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-3xl">
       <PageHeader title={headset.name} detail={detail} />
-      <div className="space-y-8 pt-6">
+      <div className="grid grid-cols-[14rem_minmax(0,1fr)] items-start gap-10 pt-6">
+        <Render headset={headset} />
         {!online ? (
           <p className="text-sm text-muted-foreground">
             Allumez le casque pour lire ses réglages.
           </p>
         ) : value ? (
-            <Section title="Casque">
-              {value.sidetone !== null && (
-                <SliderRow
-                  label="Retour micro"
-                  help="Fait entendre votre propre voix dans le casque. Utile pour ne pas parler trop fort quand les coussinets isolent bien."
-                  value={value.sidetone}
-                  min={0}
-                  max={100}
-                  format={(level) => `${level} %`}
-                  onChange={(sidetone) => show({ sidetone })}
-                  onCommit={(sidetone) =>
-                    void write(
-                      { sidetone },
-                      api.setHeadsetSidetone(headset.id, sidetone)
-                    )
-                  }
-                />
-              )}
-              {value.sleepMinutes !== null && (
-                <SleepRow
-                  minutes={value.sleepMinutes}
-                  onChange={(sleepMinutes) =>
-                    void write(
-                      { sleepMinutes },
-                      api.setHeadsetSleep(headset.id, sleepMinutes)
-                    )
-                  }
-                />
-              )}
-            </Section>
-        ) : settings.error ? (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">{settings.error}.</p>
-            <Button variant="outline" size="sm" onClick={settings.reload}>
-              Réessayer
-            </Button>
-          </div>
+          <Section title="Casque">
+            {value.sidetone !== null && (
+              <SliderRow
+                label="Retour micro"
+                help="Fait entendre votre propre voix dans le casque. Utile pour ne pas parler trop fort quand les coussinets isolent bien."
+                value={value.sidetone}
+                min={0}
+                max={100}
+                format={(level) => `${level} %`}
+                onChange={(sidetone) => show({ sidetone })}
+                onCommit={(sidetone) =>
+                  void write(
+                    { sidetone },
+                    api.setHeadsetSidetone(headset.id, sidetone)
+                  )
+                }
+              />
+            )}
+            {value.sleepMinutes !== null && (
+              <SleepRow
+                minutes={value.sleepMinutes}
+                onChange={(sleepMinutes) =>
+                  void write(
+                    { sleepMinutes },
+                    api.setHeadsetSleep(headset.id, sleepMinutes)
+                  )
+                }
+              />
+            )}
+          </Section>
         ) : (
-          <Skeleton className="h-40 w-full" />
+          <Unreadable device={{ name: headset.name, online }} reading={settings} />
         )}
       </div>
+    </div>
+  )
+}
+
+/** The headset over a soft light, without which black on black disappears. */
+function Render({ headset }: { headset: Headset }) {
+  const image = useReading(() => api.modelRender(headset.model), true, [
+    headset.model,
+  ])
+  return (
+    <div className="flex min-h-72 items-center justify-center bg-radial from-foreground/20 to-transparent to-70%">
+      {image.value && (
+        <img
+          src={image.value}
+          alt={headset.name}
+          draggable={false}
+          className="max-h-72 animate-in duration-300 select-none fade-in-0"
+        />
+      )}
     </div>
   )
 }

@@ -1,18 +1,12 @@
+import { BatteryLabel } from "@/components/battery"
 import { ButtonsTab } from "@/components/buttons-tab"
 import { DeviceTab } from "@/components/device-tab"
 import { PageHeader } from "@/components/page-header"
 import { PointerTab } from "@/components/pointer-tab"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { WheelTab } from "@/components/wheel-tab"
-import type { AppRef, Battery, CatalogEntry, Device } from "@/lib/types"
-
-function batteryText({ percentage, level, status }: Battery): string | null {
-  const charging = status.startsWith("Charging")
-  if (percentage !== null)
-    return `${percentage} %${charging ? ", en charge" : ""}`
-  if (charging) return "En charge"
-  return level === "Low" || level === "Critical" ? "Batterie faible" : null
-}
+import { chargeOf } from "@/lib/battery"
+import type { AppRef, CatalogEntry, Device } from "@/lib/types"
 
 export function DevicePage({
   device,
@@ -24,9 +18,15 @@ export function DevicePage({
   apps: AppRef[]
 }) {
   const { buttons, capabilities, online, connection, battery } = device
-  const detail = online
-    ? [connection, battery && batteryText(battery)].filter(Boolean).join(" · ")
-    : "Hors ligne"
+  const charge = battery && chargeOf(battery)
+  const detail = online ? (
+    <>
+      {connection}
+      {charge && <BatteryLabel charge={charge} />}
+    </>
+  ) : (
+    "Hors ligne"
+  )
   const first =
     buttons.length > 0 ? "buttons" : capabilities.pointer ? "pointer" : "device"
 

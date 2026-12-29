@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <strong>Votre souris, votre casque et votre webcam Logitech dans une seule application.</strong><br>
+  <strong>Votre souris, votre clavier, votre casque et votre webcam dans une seule application.</strong><br>
   Sobre, sombre, en français. Sans compte.
 </p>
 
@@ -14,7 +14,7 @@
 
 ## Pourquoi
 
-Régler une souris, un casque et une webcam Logitech demande souvent plusieurs logiciels, chargés d'options. Molette réunit les réglages utiles au quotidien, et explique les termes techniques là où ils apparaissent.
+Régler une souris, un clavier, un casque et une webcam demande souvent plusieurs logiciels, chargés d'options. Molette réunit les réglages utiles au quotidien, et explique les termes techniques là où ils apparaissent.
 
 ## Ce que vous pouvez faire
 
@@ -36,6 +36,12 @@ Réglez la sensibilité, gardez vos valeurs préférées et passez de l'une à l
 
 <img src="apps/molette/docs/pointer.png" width="720" alt="Réglage de la sensibilité du pointeur">
 
+### Régler l'éclairage de votre clavier
+
+Effet, couleur, luminosité, vitesse et mise en veille de l'AULA F75. Les touches que vous pressez s'allument à l'écran.
+
+<img src="apps/molette/docs/keyboard.png" width="720" alt="Clavier AULA F75 dessiné à l'écran, la touche G enfoncée">
+
 ### Garder un œil sur votre casque
 
 Batterie, retour de votre voix et extinction automatique du PRO X 2 LIGHTSPEED.
@@ -50,7 +56,7 @@ Zoom, cadrage, mise au point et image de la webcam, avec un aperçu qui ne s'all
 
 ## Ce qui change par rapport à OpenLogi
 
-Molette est un fork d'[OpenLogi](https://github.com/AprilNEA/OpenLogi), l'alternative libre à Logi Options+. Le moteur qui parle à la souris est le même, sans modification. **L'interface est nouvelle, et le casque s'ajoute.**
+Molette est un fork d'[OpenLogi](https://github.com/AprilNEA/OpenLogi), l'alternative libre à Logi Options+. Le moteur qui parle à la souris est le même, sans modification. **L'interface est nouvelle, et le casque et le clavier AULA s'ajoutent.**
 
 | | Molette | OpenLogi |
 |---|---|---|
@@ -58,9 +64,10 @@ Molette est un fork d'[OpenLogi](https://github.com/AprilNEA/OpenLogi), l'altern
 | **Interface** | React et shadcn/ui, sombre uniquement | Native (Rust, GPUI), claire ou sombre |
 | **Langue** | Français | Plusieurs langues |
 | **Casque PRO X 2 LIGHTSPEED** | ✓ | — |
+| **Clavier AULA F75** | ✓ | — |
 | **`Ctrl + Maj` seul sur un bouton** | ✓ | — |
 | **Souris et webcams Logitech** | ✓ Réglages courants | ✓ Réglages complets |
-| **Claviers, éclairage, lampes Litra** | — | ✓ |
+| **Claviers et lampes Logitech** | — | ✓ |
 | **Anneau d'actions, enchaînements, appui long** | — | ✓ |
 | **Systèmes** | Windows | Windows, macOS, Linux |
 | **Mises à jour automatiques** | — | ✓ |
@@ -71,9 +78,10 @@ Les deux applications partagent les réglages de la souris et de la webcam : vou
 
 ## Où en est le projet
 
-Version 0.1.0, essayée sur Windows 11 avec une MX Master 3S, un PRO X 2 LIGHTSPEED et une StreamCam.
+Version 0.1.0, essayée sur Windows 11 avec une MX Master 3S, un AULA F75, un PRO X 2 LIGHTSPEED et une StreamCam.
 
 - Il faut la version **0.9.0** d'OpenLogi si vous l'avez déjà installé. Sinon, Molette fournit le moteur.
+- L'AULA F75 se règle par son récepteur 2,4 GHz, pas encore en Bluetooth ni par câble. Ses touches ne sont pas réattribuables.
 - L'égaliseur du casque n'est pas proposé : le casque accepte la commande, mais ne l'applique pas.
 - Il n'y a pas encore d'installateur à télécharger. Pour le construire, suivez le [guide technique](apps/molette/README.md).
 

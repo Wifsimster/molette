@@ -25,6 +25,7 @@ use crate::assets::{Depot, Downloads, RenderSide, model_candidates};
 use crate::camera::{self, CameraView, ControlView};
 use crate::error::AppError;
 use crate::headset::{self, HeadsetSettings, HeadsetView};
+use crate::keyboard::{self, KeyboardChange, KeyboardSettings, KeyboardView};
 use crate::view::{self, ActionView, AppView};
 
 type Result<T> = std::result::Result<T, AppError>;
@@ -183,8 +184,9 @@ pub async fn device_render(
     render(app, model_candidates(&model), model.extended_model_id, side).await
 }
 
+/// For devices the agent does not know, by catalogue model id.
 #[tauri::command]
-pub async fn camera_render(app: AppHandle, model: String) -> Result<Option<String>> {
+pub async fn model_render(app: AppHandle, model: String) -> Result<Option<String>> {
     render(app, vec![model], 0, RenderSide::Front).await
 }
 
@@ -625,6 +627,23 @@ pub async fn set_headset_sidetone(id: String, level: u8) -> Result<()> {
 #[tauri::command]
 pub async fn set_headset_sleep(id: String, minutes: u8) -> Result<()> {
     blocking(move || headset::set_sleep(&id, minutes)).await?
+}
+
+// ── Keyboards ────────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn list_keyboards() -> Result<Vec<KeyboardView>> {
+    blocking(keyboard::list).await?
+}
+
+#[tauri::command]
+pub async fn read_keyboard(id: String) -> Result<KeyboardSettings> {
+    blocking(move || keyboard::settings(&id)).await?
+}
+
+#[tauri::command]
+pub async fn update_keyboard(id: String, change: KeyboardChange) -> Result<()> {
+    blocking(move || keyboard::update(&id, change)).await?
 }
 
 #[cfg(test)]

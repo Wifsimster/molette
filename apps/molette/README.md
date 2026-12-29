@@ -15,6 +15,7 @@ not used here.
 |---|---|---|
 | Logitech mice | agent, over IPC | buttons, gestures, per-app bindings, shortcuts, DPI, wheel, SmartShift, Easy-Switch |
 | PRO X 2 LIGHTSPEED | direct HID (`headset.rs`) | battery, sidetone, auto power-off |
+| AULA F75 (2.4 GHz receiver) | direct HID (`keyboard.rs`) | battery, backlight effect, colour, brightness, speed, sleep |
 | Logitech webcams | UVC (`openlogi-camera`) | lens and image controls, preview |
 
 ## Agent version
@@ -41,7 +42,7 @@ pnpm tauri dev     # run
 pnpm tauri build   # NSIS installer
 pnpm test
 (cd src-tauri && cargo test && cargo clippy --all-targets)
-# read a connected headset, without writing to it
+# read a connected headset and keyboard, without writing to them
 (cd src-tauri && cargo test probe -- --ignored --nocapture)
 ```
 
@@ -52,9 +53,22 @@ pnpm test
   `Ctrl+Shift` layout switch.
 - The PRO X 2 acknowledges equalizer writes but keeps its previous curve, with or
   without G HUB running, so the equalizer is not offered.
-- Keyboards, lighting and long-press bindings are left to OpenLogi.
+- Logitech keyboards, lighting and long-press bindings are left to OpenLogi.
+- The F75 stores all its settings in one 128-byte block, and a wrong block can
+  leave it unable to type. Molette only sends back the block it has just read
+  twice, with the bytes of the changed setting replaced, then reads it again. The
+  block found before the first write is kept in
+  `~/.local/share/openlogi/molette-f75-original.json`.
+- Key presses are shown only while the Molette window has the focus. Nothing
+  listens to the keyboard elsewhere.
 - The headset protocol was documented by
   [HeadsetControl](https://github.com/Sapd/HeadsetControl). `headset.rs` is an
+  independent implementation.
+- The F75 receiver protocol was documented by
+  [keylux-linux](https://github.com/headblade-dev/keylux-linux),
+  [AULA-F75-configurator](https://github.com/TrueIG/AULA-F75-configurator),
+  [dongle-battery](https://github.com/yabogsegodnia/dongle-battery) and
+  [aula-f75](https://github.com/JavaProgswing/aula-f75). `keyboard.rs` is an
   independent implementation.
 
 ## License
