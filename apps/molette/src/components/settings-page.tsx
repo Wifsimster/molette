@@ -1,3 +1,4 @@
+import { toast } from "sonner"
 import { Logo } from "@/components/logo"
 import { PageHeader } from "@/components/page-header"
 import {
@@ -5,6 +6,7 @@ import {
   type BatteryDevice,
 } from "@/components/battery-alerts"
 import { Row, Section, SwitchRow } from "@/components/row"
+import { Button } from "@/components/ui/button"
 import { attempt } from "@/hooks"
 import { api } from "@/lib/api"
 import type { AppState, LinkStatus, Settings } from "@/lib/types"
@@ -41,6 +43,11 @@ const SWITCHES: [Toggle, string, string?][] = [
   ],
 ]
 
+async function copyMcpConfig() {
+  await navigator.clipboard.writeText(await api.mcpConfig())
+  toast.success("Configuration copiée")
+}
+
 export function SettingsPage({
   state,
   batteries,
@@ -66,6 +73,20 @@ export function SettingsPage({
           ))}
         </Section>
         <BatteryAlerts settings={state.settings} devices={batteries} />
+        <Section title="Assistants IA">
+          <Row
+            label="Serveur MCP"
+            help="Permet à un assistant comme Claude de lire et de changer les réglages de vos appareils. Collez cette configuration dans la sienne : il lancera Molette lui-même, sur ce PC. Rien n’est ouvert sur le réseau."
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void attempt(copyMcpConfig())}
+            >
+              Copier la configuration
+            </Button>
+          </Row>
+        </Section>
         <Section title="À propos">
           <Row
             label="Service d’arrière-plan"
