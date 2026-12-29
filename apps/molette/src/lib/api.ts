@@ -8,6 +8,9 @@ import type {
   Direction,
   Dpi,
   Headset,
+  Keyboard,
+  KeyboardChange,
+  KeyboardSettings,
   HeadsetSettings,
   Hosts,
   ScrollSettings,
@@ -20,8 +23,8 @@ export const api = {
   catalog: () => invoke<CatalogEntry[]>("action_catalog"),
   render: (key: string, side: "front" | "buttons") =>
     invoke<string | null>("device_render", { key, side }),
-  cameraRender: (model: string) =>
-    invoke<string | null>("camera_render", { model }),
+  modelRender: (model: string) =>
+    invoke<string | null>("model_render", { model }),
 
   readDpi: (key: string) => invoke<Dpi>("read_dpi", { key }),
   setDpi: (key: string, dpi: number) => invoke<void>("set_dpi", { key, dpi }),
@@ -81,4 +84,10 @@ export const api = {
     invoke<void>("set_headset_sidetone", { id, level }),
   setHeadsetSleep: (id: string, minutes: number) =>
     invoke<void>("set_headset_sleep", { id, minutes }),
+
+  keyboards: () => invoke<Keyboard[]>("list_keyboards"),
+  readKeyboard: (id: string) =>
+    invoke<KeyboardSettings>("read_keyboard", { id }),
+  updateKeyboard: (id: string, change: KeyboardChange) =>
+    invoke<void>("update_keyboard", { id, change }),
 }

@@ -155,6 +155,8 @@ export interface CameraControl {
 export interface Headset {
   id: string
   name: string
+  /** Its id in OpenLogi's image catalogue. */
+  model: string
   /** Null while the headset is switched off. */
   battery: { percentage: number; charging: boolean } | null
 }
@@ -164,6 +166,31 @@ export interface HeadsetSettings {
   sidetone: number | null
   sleepMinutes: number | null
 }
+
+export interface Keyboard {
+  id: string
+  name: string
+  /** False once it has fallen asleep; `battery` is then the last one read. */
+  online: boolean
+  /** The percentage is unknown while the cable is in. */
+  battery: { percentage: number | null; charging: boolean }
+}
+
+export type Rgb = [number, number, number]
+
+/** An option the current effect does not have is null. */
+export interface KeyboardSettings {
+  /** 0 when the lighting is off. */
+  effect: number
+  brightness: number | null
+  speed: number | null
+  /** An index into `palette`, or its length for all colours at once. */
+  color: number | null
+  palette: Rgb[]
+  sleepSeconds: number
+}
+
+export type KeyboardChange = Partial<Omit<KeyboardSettings, "palette">>
 
 export interface AppError {
   code: string

@@ -56,6 +56,8 @@ static BUS: Mutex<()> = Mutex::new(());
 pub struct HeadsetView {
     pub id: String,
     pub name: &'static str,
+    /// The model's id in OpenLogi's image catalogue.
+    pub model: String,
     /// `None` while the headset is switched off.
     pub battery: Option<HeadsetBattery>,
 }
@@ -94,7 +96,7 @@ pub fn list() -> Result<Vec<HeadsetView>> {
         .device_list()
         .filter(|info| info.vendor_id() == LOGITECH && info.usage_page() == USAGE_PAGE)
         .filter_map(|info| {
-            let (_, name) = MODELS.iter().find(|(id, _)| *id == info.product_id())?;
+            let (model, name) = MODELS.iter().find(|(id, _)| *id == info.product_id())?;
             let battery = info
                 .open_device(&api)
                 .map_err(AppError::from)
@@ -104,6 +106,7 @@ pub fn list() -> Result<Vec<HeadsetView>> {
             Some(HeadsetView {
                 id: info.path().to_string_lossy().into_owned(),
                 name,
+                model: format!("{model:04x}"),
                 battery,
             })
         })

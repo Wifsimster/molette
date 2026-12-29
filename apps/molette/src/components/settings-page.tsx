@@ -1,3 +1,4 @@
+import { Logo } from "@/components/logo"
 import { PageHeader } from "@/components/page-header"
 import { Row, Section, SwitchRow } from "@/components/row"
 import { attempt } from "@/hooks"
@@ -65,7 +66,9 @@ export function SettingsPage({ state }: { state: AppState }) {
           <Row
             label="Molette 0.1.0"
             hint="Interface indépendante basée sur OpenLogi (MIT / Apache 2.0), sans lien avec Logitech ni AprilNEA"
-          />
+          >
+            <Logo className="size-9" />
+          </Row>
         </Section>
       </div>
     </div>

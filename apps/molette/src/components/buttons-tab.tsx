@@ -169,8 +169,10 @@ function DeviceMap({
           >
             <span
               className={cn(
-                "size-2.5 rounded-full bg-white ring-4 ring-black/50 transition-transform duration-150 motion-reduce:transition-none",
-                active !== null && spot.buttons.includes(active) && "scale-160"
+                "size-2.5 rounded-full bg-white ring-4 ring-black/50 transition-[scale,box-shadow] duration-200 ease-out",
+                active !== null &&
+                  spot.buttons.includes(active) &&
+                  "scale-140 ring-8 ring-white/25"
               )}
             />
           </span>
@@ -314,8 +316,14 @@ function PickerTrigger({
       className={cn("min-w-0 shrink", muted && "text-muted-foreground")}
       {...props}
     >
-      <span className="truncate">{label}</span>
-      <ChevronDown className="opacity-50" />
+      {/* A new key replays the entrance, which confirms the change. */}
+      <span
+        key={label}
+        className="animate-in truncate duration-200 fade-in-0 slide-in-from-bottom-1"
+      >
+        {label}
+      </span>
+      <ChevronDown className="opacity-50 transition-transform group-aria-expanded/button:rotate-180" />
     </Button>
   )
 }
