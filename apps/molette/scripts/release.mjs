@@ -1,7 +1,7 @@
 // Builds the installer of a version, and the manifest installed copies read to
 // find it, into release/. Usage: node release.mjs 1.2.3
 import { execSync } from "node:child_process"
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 
 const INSTALLER = "Molette_x64.msi"
@@ -22,13 +22,15 @@ writeFileSync(
   readFileSync(manifest, "utf8").replace(/^version = ".*"$/m, `version = "${version}"`)
 )
 
-run("cargo build --locked --release -p molette-agent -p molette-overlay", root)
-mkdirSync(join(tauri, "binaries"), { recursive: true })
-for (const name of ["molette-agent", "molette-overlay"]) {
-  copyFileSync(
-    join(root, "target/release", `${name}.exe`),
-    join(tauri, "binaries", `${name}-x86_64-pc-windows-msvc.exe`)
-  )
+const programs = ["molette-agent", "molette-overlay"].map((name) => ({
+  built: join(root, "target/release", `${name}.exe`),
+  bundled: join(tauri, "binaries", `${name}-x86_64-pc-windows-msvc.exe`),
+}))
+// CI restores them when the engine's sources have not changed.
+if (!process.env.CI || !programs.every(({ bundled }) => existsSync(bundled))) {
+  run("cargo build --locked --release -p molette-agent -p molette-overlay", root)
+  mkdirSync(join(tauri, "binaries"), { recursive: true })
+  for (const { built, bundled } of programs) copyFileSync(built, bundled)
 }
 run("pnpm tauri build", app)
 

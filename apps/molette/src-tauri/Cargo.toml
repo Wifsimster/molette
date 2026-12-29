@@ -41,6 +41,4 @@ missing_errors_doc = "allow"
 doc_markdown = "allow"
 
 [profile.release]
-codegen-units = 1
-lto = "thin"
 strip = true

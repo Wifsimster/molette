@@ -15,19 +15,41 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Nobody debugs a CI build, and debug info is slow to write, link and cache.
+  CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
-  check:
+  # On main these fill the caches that pull requests and releases read.
+  engine:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Saved only when the job passes: the same sources need no second look.
+      - id: passed
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: rust-toolchain.toml
+          key: engine-passed-${{ hashFiles('crates/**', 'fixtures/**', 'docs/*.toml', 'apps/molette/src-tauri/icons/icon.ico', 'Cargo.*', 'rust*.toml', '.cargo/**', '.github/workflows/ci.yml') }}
+      - if: steps.passed.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup
+        with:
+          workspace: .
+      - if: steps.passed.outputs.cache-hit != 'true'
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo test --locked --workspace
+
+  app:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - name: Engine
-        run: |
-          cargo fmt --all --check
-          cargo clippy --locked --workspace --all-targets -- -D warnings
-          cargo test --locked --workspace
+        with:
+          workspace: apps/molette/src-tauri
+          node: true
       - name: Interface
         working-directory: apps/molette
         run: |
@@ -43,11 +65,11 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
 
+  # Does not wait for the checks above: the pull request already passed them.
   release:
     if: github.event_name == 'push'
-    needs: check
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -55,6 +77,16 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
+        with:
+          workspace: |
+            .
+            apps/molette/src-tauri
+          node: true
+      # The engine's programs, rebuilt only when their sources change.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/molette/src-tauri/binaries
+          key: engine-programs-${{ hashFiles('crates/**', 'apps/molette/src-tauri/icons/icon.ico', 'Cargo.*', 'rust-toolchain.toml', '.cargo/**') }}
       - name: Release
         run: >-
           npx --yes

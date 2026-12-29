@@ -130,7 +130,7 @@ debug = "limited"
 [profile.dev.package."*"]
 debug = false
 
+# No cross-crate LTO: these programs wait for input, and it dominated the time a
+# release took to build.
 [profile.release]
-lto = "fat"
-codegen-units = 1
 strip = "symbols"
