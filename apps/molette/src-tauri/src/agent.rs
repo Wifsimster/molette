@@ -1,15 +1,18 @@
-//! The link to the OpenLogi agent: connect, observe, reconnect.
+//! The link to the agent, the background service: launch, connect, observe,
+//! reconnect.
 //!
-//! Handshake and observation policy belong to `openlogi_ipc::client`; this
+//! Handshake and observation policy belong to `molette_ipc::client`; this
 //! module only keeps the current client and snapshot and tells the web view
 //! when either changes.
 
-use std::path::PathBuf;
+use std::os::windows::process::CommandExt;
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use openlogi_ipc::client::{ConnectError, Observer, ProtocolSkew, connect_as};
-use openlogi_ipc::{AgentClient, AgentSnapshot, ClientKind};
+use molette_ipc::client::{ConnectError, Observer, ProtocolSkew, connect_as};
+use molette_ipc::{AgentClient, AgentSnapshot, ClientKind};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tracing::{info, warn};
@@ -22,6 +25,15 @@ pub const STATE_CHANGED: &str = "state-changed";
 const RETRY: Duration = Duration::from_secs(1);
 /// Unreachable attempts between two launches of the agent binary.
 const ATTEMPTS_PER_SPAWN: u32 = 15;
+
+const AGENT: &str = "molette-agent.exe";
+const OVERLAY: &str = "molette-overlay.exe";
+/// How long the agent gets to hand the mouse back to its firmware.
+const FAREWELL: Duration = Duration::from_secs(2);
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Set while an update replaces the agent, which must then stay stopped.
+static STOPPED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -153,32 +165,43 @@ pub fn notify(app: &AppHandle) {
 }
 
 /// Start the agent, detached: it outlives this window by design.
-///
-/// An installed OpenLogi wins over the bundled copy. The agent registers its
-/// own path for launch at login, and opening Molette must not repoint an
-/// existing installation.
 fn launch_agent() {
-    let Some(path) = agent_candidates().into_iter().find(|path| path.is_file()) else {
-        warn!("no agent binary found");
+    if STOPPED.load(Ordering::Relaxed) {
         return;
+    }
+    let path = match std::env::current_exe() {
+        Ok(exe) => exe.with_file_name(AGENT),
+        Err(error) => {
+            warn!(%error, "could not locate the agent");
+            return;
+        }
     };
-    match std::process::Command::new(&path).spawn() {
+    match Command::new(&path).spawn() {
         Ok(_) => info!(path = %path.display(), "agent launched"),
         Err(error) => warn!(%error, path = %path.display(), "could not launch the agent"),
     }
 }
 
-fn agent_candidates() -> Vec<PathBuf> {
-    let name = format!("openlogi-agent{}", std::env::consts::EXE_SUFFIX);
-    let mut candidates = Vec::new();
-    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        candidates.push(PathBuf::from(local).join("Programs/OpenLogi").join(&name));
+/// Launch the agent unless it already answers.
+pub async fn ensure_running() {
+    if let Err(ConnectError::Skew(_)) | Ok(_) = connect_as(ClientKind::Gui).await {
+        return;
     }
-    if let Some(dir) = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(PathBuf::from))
-    {
-        candidates.push(dir.join(&name));
-    }
-    candidates
+    launch_agent();
+}
+
+/// Stop the background programs, so that an update can replace them.
+pub fn stop() {
+    STOPPED.store(true, Ordering::Relaxed);
+    end(&["/IM", AGENT]);
+    std::thread::sleep(FAREWELL);
+    end(&["/F", "/IM", AGENT, "/IM", OVERLAY]);
+}
+
+fn end(args: &[&str]) {
+    // Failing to find a program that already left is fine.
+    let _ = Command::new("taskkill")
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
 }

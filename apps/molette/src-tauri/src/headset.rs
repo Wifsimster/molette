@@ -1,4 +1,4 @@
-//! Lightspeed headsets, which the OpenLogi agent does not drive.
+//! Lightspeed headsets, which the agent does not drive.
 //!
 //! The PRO X 2 receiver does not speak HID++. It exchanges 64-byte frames on
 //! report `0x51` of a vendor collection:
@@ -56,7 +56,7 @@ static BUS: Mutex<()> = Mutex::new(());
 pub struct HeadsetView {
     pub id: String,
     pub name: &'static str,
-    /// The model's id in OpenLogi's image catalogue.
+    /// The model's id in the image cache.
     pub model: String,
     /// `None` while the headset is switched off.
     pub battery: Option<HeadsetBattery>,

@@ -1,7 +1,7 @@
 //! Webcam controls. Cameras are USB video devices, not HID++ ones: they are
-//! read and written from this process, exactly as OpenLogi does.
+//! read and written from this process, without the agent.
 
-use openlogi_camera::{
+use molette_camera::{
     AutoToggle, Camera, CameraControl, ControlError, apply_settings, enumerate_cameras,
     read_camera_state, set_auto, set_control,
 };

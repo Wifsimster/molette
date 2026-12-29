@@ -8,8 +8,9 @@ import { KeyboardPage } from "@/components/keyboard-page"
 import { Logo } from "@/components/logo"
 import { SettingsPage } from "@/components/settings-page"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
-import { useAppState, useReading } from "@/hooks"
+import { attempt, useAppState, useReading } from "@/hooks"
 import { api } from "@/lib/api"
 import { chargeOf } from "@/lib/battery"
 import type { AppState } from "@/lib/types"
@@ -138,6 +139,7 @@ export function App() {
           </NavItem>
         ))}
         <div className="flex-1" />
+        {state.update && <UpdateReady version={state.update} />}
         <NavItem
           icon={Settings2}
           current={page === SETTINGS}
@@ -152,7 +154,18 @@ export function App() {
           className="mx-auto max-w-5xl animate-in px-10 py-9 duration-200 fade-in-0"
         >
           <Problem state={state} />
-          {page === SETTINGS && <SettingsPage state={state} />}
+          {page === SETTINGS && (
+            <SettingsPage
+              state={state}
+              batteries={[
+                ...devices
+                  .filter((d) => !d.online || d.battery)
+                  .map(({ key, name }) => ({ id: key, name })),
+                ...typing.map(({ name }) => ({ id: name, name })),
+                ...audio.map(({ model, name }) => ({ id: model, name })),
+              ]}
+            />
+          )}
           {device && (
             <DevicePage
               key={device.key}
@@ -202,6 +215,28 @@ function NavItem({
   )
 }
 
+/** The update installs itself when the window closes; this is for now. */
+function UpdateReady({ version }: { version: string }) {
+  const [busy, setBusy] = useState(false)
+  const install = async () => {
+    setBusy(true)
+    if (!(await attempt(api.installUpdate()))) setBusy(false)
+  }
+  return (
+    <div className="mb-2 animate-in space-y-2 rounded-lg border bg-card p-3 text-sm fade-in-0 slide-in-from-bottom-2">
+      <p>Molette {version} est prêt</p>
+      <Button
+        size="sm"
+        className="w-full"
+        disabled={busy}
+        onClick={() => void install()}
+      >
+        {busy ? "Installation…" : "Redémarrer"}
+      </Button>
+    </div>
+  )
+}
+
 function problemOf(state: AppState): [string, string] | null {
   if (state.configError) return ["Configuration illisible", state.configError]
   switch (state.link) {
@@ -212,13 +247,13 @@ function problemOf(state: AppState): [string, string] | null {
       ]
     case "agentNewer":
       return [
-        "OpenLogi est plus récent que Molette",
-        "Mettez Molette à jour pour reprendre la main sur vos appareils.",
+        "Une version plus récente de Molette est installée",
+        "Fermez cette fenêtre, puis ouvrez Molette de nouveau.",
       ]
     case "agentOlder":
       return [
-        "OpenLogi est plus ancien que Molette",
-        "Installez OpenLogi 0.9.0 pour reprendre la main sur vos appareils.",
+        "Le service d’arrière-plan date d’une version précédente",
+        "Quittez Molette depuis la zone de notification, puis ouvrez-le de nouveau.",
       ]
     default:
       return null

@@ -19,7 +19,7 @@ export function useAppState(): AppState | null {
     }
     const run = () => void refresh().catch((e) => toast.error(errorText(e)))
     const unlisten = listen("state-changed", run)
-    // OpenLogi may have edited the shared config while this window was hidden.
+    // The config may have been edited while this window was hidden.
     window.addEventListener("focus", run)
     // Read after subscribing, so no change falls in between.
     void unlisten.then(run)

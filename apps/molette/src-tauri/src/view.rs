@@ -1,20 +1,20 @@
 //! What the web view renders: the agent's live snapshot joined with the saved
 //! configuration, in one serializable value.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use openlogi_core::binding::{Action, Binding, ButtonId, GestureDirection, default_binding_for};
-use openlogi_core::bindings::button_bindings_for;
-use openlogi_core::config::{
+use molette_core::binding::{Action, Binding, ButtonId, GestureDirection, default_binding_for};
+use molette_core::bindings::button_bindings_for;
+use molette_core::config::{
     AppSettings, Config, DeviceIdentity as SavedIdentity, ScrollResolution,
 };
-use openlogi_core::device::{
+use molette_core::device::{
     BatteryInfo, Capabilities, DeviceInventory, DeviceKind, DeviceModelInfo, PairedDevice,
     prettify_codename,
 };
-use openlogi_core::device_order::{DeviceIdentity, DeviceStableId};
-use openlogi_core::hid::DeviceRoute;
-use openlogi_ipc::{AgentSnapshot, InventoryHealth};
+use molette_core::device_order::{DeviceIdentity, DeviceStableId};
+use molette_core::hid::DeviceRoute;
+use molette_ipc::{AgentSnapshot, InventoryHealth};
 use serde::Serialize;
 
 use crate::agent::LinkStatus;
@@ -24,7 +24,9 @@ use crate::assets::{Depot, Hotspot, model_candidates};
 #[serde(rename_all = "camelCase")]
 pub struct AppView {
     pub link: LinkStatus,
-    pub agent_version: Option<String>,
+    pub version: &'static str,
+    /// A downloaded update, waiting to be installed.
+    pub update: Option<String>,
     pub hook_installed: bool,
     pub scanning: bool,
     pub config_error: Option<String>,
@@ -88,7 +90,7 @@ pub enum BindingView {
     Gesture {
         directions: BTreeMap<GestureDirection, ActionView>,
     },
-    /// A long press or a held wheel, which only OpenLogi and `config.toml` edit.
+    /// A long press or a held wheel, which only `config.toml` edits.
     Advanced {
         action: ActionView,
     },
@@ -135,9 +137,12 @@ pub struct SettingsView {
     pub launch_at_login: bool,
     pub show_in_tray: bool,
     pub low_battery_notifications: bool,
+    pub low_battery_threshold: u8,
+    pub low_battery_reminder: bool,
+    pub low_battery_muted: BTreeSet<String>,
     pub lock_key_notifications: bool,
     pub capture_mouse_events: bool,
-    pub auto_download_assets: bool,
+    pub auto_install_updates: bool,
 }
 
 impl From<&AppSettings> for SettingsView {
@@ -146,9 +151,12 @@ impl From<&AppSettings> for SettingsView {
             launch_at_login: settings.launch_at_login,
             show_in_tray: settings.show_in_menu_bar,
             low_battery_notifications: settings.low_battery_notifications,
+            low_battery_threshold: settings.low_battery_threshold,
+            low_battery_reminder: settings.low_battery_reminder,
+            low_battery_muted: settings.low_battery_muted.clone(),
             lock_key_notifications: settings.lock_key_notifications,
             capture_mouse_events: settings.capture_mouse_events,
-            auto_download_assets: settings.auto_download_assets,
+            auto_install_updates: settings.auto_install_updates,
         }
     }
 }
@@ -193,7 +201,7 @@ pub fn live_devices<'a>(config: &Config, snapshot: &'a AgentSnapshot) -> Vec<Liv
 }
 
 impl LiveDevice<'_> {
-    /// The model record OpenLogi keeps so a sleeping device stays listed.
+    /// The model record Molette keeps so a sleeping device stays listed.
     pub fn identity(&self) -> SavedIdentity {
         SavedIdentity {
             display_name: model_name(
@@ -230,11 +238,19 @@ fn model_name(model: Option<&DeviceModelInfo>, codename: Option<&str>) -> String
         .unwrap_or_else(|| "Logitech".into())
 }
 
+/// What the user calls a live device.
+pub fn device_name(config: &Config, device: &LiveDevice<'_>) -> String {
+    config
+        .device_custom_name(&device.key)
+        .map_or_else(|| device.identity().display_name, ToOwned::to_owned)
+}
+
 pub fn app_view(
     link: LinkStatus,
     snapshot: Option<&AgentSnapshot>,
     config: &Config,
     config_error: Option<String>,
+    update: Option<String>,
 ) -> AppView {
     let live = snapshot
         .map(|snapshot| live_devices(config, snapshot))
@@ -278,7 +294,8 @@ pub fn app_view(
     }
     AppView {
         link,
-        agent_version: snapshot.map(|snapshot| snapshot.status.agent_version.clone()),
+        version: env!("CARGO_PKG_VERSION"),
+        update,
         hook_installed: snapshot.is_some_and(|snapshot| snapshot.status.hook_installed),
         scanning: snapshot
             .is_none_or(|snapshot| snapshot.status.inventory == InventoryHealth::Scanning),
@@ -374,7 +391,7 @@ fn device_view(
         dpi_presets: config
             .dpi_presets(key)
             .into_iter()
-            .map(openlogi_core::hid::Dpi::into_inner)
+            .map(molette_core::hid::Dpi::into_inner)
             .collect(),
         scroll: ScrollView {
             invert,

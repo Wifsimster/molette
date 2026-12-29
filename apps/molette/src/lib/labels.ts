@@ -1,7 +1,7 @@
 import { heldModifiers } from "./shortcut"
 import type { ActionRef, ActionValue, AppError, Direction } from "./types"
 
-/** Wording follows Windows' own names where OpenLogi keeps macOS ones. */
+/** Wording follows Windows' own names where the action catalogue keeps macOS ones. */
 const ACTIONS: Record<string, string> = {
   None: "Ne rien faire",
   LeftClick: "Clic gauche",
@@ -116,13 +116,14 @@ const CAMERA_CONTROLS: Record<string, string> = {
 }
 
 const ERRORS: Record<string, string> = {
-  agent_unavailable: "Le service OpenLogi ne répond pas",
+  agent_unavailable: "Le service d’arrière-plan ne répond pas",
   device_not_found: "L’appareil ne répond pas. Bougez-le pour le réveiller",
   unsupported: "L’appareil ne prend pas en charge ce réglage",
   device_error: "L’appareil a refusé ce réglage",
   config_conflict: "La configuration a changé entre-temps. Réessayez",
   config_error: "La configuration n’a pas pu être enregistrée",
   invalid_value: "Valeur non valide",
+  alert_error: "L’alerte n’a pas pu s’afficher",
 }
 
 export function buttonLabel(id: string): string {

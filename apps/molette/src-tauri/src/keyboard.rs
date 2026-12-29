@@ -1,6 +1,6 @@
 //! The AULA F75 keyboard, through its 2.4 GHz receiver.
 //!
-//! Not a Logitech device, so neither the OpenLogi agent nor HID++ is involved.
+//! Not a Logitech device, so neither the agent nor HID++ is involved.
 //! The receiver exchanges 20-byte reports on a vendor collection:
 //!
 //! ```text
@@ -13,7 +13,7 @@
 //!
 //! # Safety of writes
 //!
-//! Lighting and sleep live in one 128-byte block of permanent memory. A block
+//! Every setting lives in one 128-byte block of permanent memory. A block
 //! that did not come from the same keyboard over the same link has left one
 //! unable to type until its firmware was reinstalled. So [`update`] only ever
 //! sends back the block it has just read, twice and identically, with single
@@ -25,7 +25,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use hidapi::{DeviceInfo, HidApi, HidDevice};
-use openlogi_core::paths;
+use molette_core::paths;
 use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
@@ -91,6 +91,24 @@ pub struct KeyboardSettings {
     pub color: Option<u8>,
     pub palette: Vec<[u8; 3]>,
     pub sleep_seconds: u16,
+    #[serde(flatten)]
+    pub switches: Switches,
+}
+
+/// The settings that are one byte each, with a few known values. One that the
+/// keyboard holds another value for is `None`, and never written.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Switches {
+    /// Windows, Android, macOS.
+    pub system: Option<u8>,
+    pub win_lock: Option<u8>,
+    /// Volume, lighting.
+    pub knob: Option<u8>,
+    /// How long a key must settle, in milliseconds less one.
+    pub response: Option<u8>,
+    /// Off, lit, breathing, static.
+    pub side_light: Option<u8>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
@@ -101,6 +119,8 @@ pub struct KeyboardChange {
     pub speed: Option<u8>,
     pub color: Option<u8>,
     pub sleep_seconds: Option<u16>,
+    #[serde(flatten)]
+    pub switches: Switches,
 }
 
 fn protocol(message: &str) -> AppError {
@@ -196,6 +216,12 @@ const SLEEP: usize = 24;
 /// Counted by the keyboard in half minutes.
 const SLEEP_UNIT: u16 = 30;
 const SLEEP_MAX: u8 = 40;
+/// Where each of the [`Switches`] is, and its highest known value.
+const SYSTEM: (usize, u8) = (27, 2);
+const WIN_LOCK: (usize, u8) = (15, 1);
+const KNOB: (usize, u8) = (26, 1);
+const RESPONSE: (usize, u8) = (3, 4);
+const SIDE_LIGHT: (usize, u8) = (18, 3);
 /// Two bytes for each effect: brightness, then speed and color nibbles.
 const EFFECT_OPTIONS: usize = 58;
 
@@ -244,7 +270,18 @@ impl Block {
                 Vec::new()
             },
             sleep_seconds: u16::from(self.0[SLEEP]) * SLEEP_UNIT,
+            switches: Switches {
+                system: self.switch(SYSTEM),
+                win_lock: self.switch(WIN_LOCK),
+                knob: self.switch(KNOB),
+                response: self.switch(RESPONSE),
+                side_light: self.switch(SIDE_LIGHT),
+            },
         }
+    }
+
+    fn switch(&self, (at, max): (usize, u8)) -> Option<u8> {
+        Some(self.0[at]).filter(|value| *value <= max)
     }
 
     /// The same block with only the changed settings' own bytes replaced.
@@ -262,6 +299,20 @@ impl Block {
                 .ok()
                 .filter(|units| (1..=SLEEP_MAX).contains(units))
                 .ok_or_else(|| AppError::new("unsupported", "sleep delay out of range"))?;
+        }
+        let switches = change.switches;
+        for (switch, wanted) in [
+            (SYSTEM, switches.system),
+            (WIN_LOCK, switches.win_lock),
+            (KNOB, switches.knob),
+            (RESPONSE, switches.response),
+            (SIDE_LIGHT, switches.side_light),
+        ] {
+            let Some(wanted) = wanted else { continue };
+            if wanted > switch.1 || self.switch(switch).is_none() {
+                return Err(AppError::new("unsupported", "unknown value"));
+            }
+            next.0[switch.0] = wanted;
         }
         if change.brightness.is_none() && change.speed.is_none() && change.color.is_none() {
             return Ok(next);
@@ -529,6 +580,23 @@ mod tests {
             }),
             Some(vec![EFFECT_OPTIONS, EFFECT_OPTIONS + 1])
         );
+        let mut from = from.clone();
+        for (at, _) in [SYSTEM, WIN_LOCK, KNOB, RESPONSE, SIDE_LIGHT] {
+            from.0[at] = 0;
+        }
+        let to = from.with(KeyboardChange {
+            switches: Switches {
+                system: Some(2),
+                win_lock: Some(1),
+                ..Switches::default()
+            },
+            ..none
+        });
+        assert_eq!(
+            to.map(|to| changed(&from, &to)).ok(),
+            Some(vec![WIN_LOCK.0, SYSTEM.0])
+        );
+        let apply = |change| from.with(change).map(|to| changed(&from, &to)).ok();
         // Options land on the effect chosen in the same change.
         assert_eq!(
             apply(KeyboardChange {
@@ -558,6 +626,21 @@ mod tests {
             },
             KeyboardChange {
                 sleep_seconds: Some(9000),
+                ..none
+            },
+            KeyboardChange {
+                switches: Switches {
+                    system: Some(3),
+                    ..Switches::default()
+                },
+                ..none
+            },
+            // The block holds a value Molette does not know there.
+            KeyboardChange {
+                switches: Switches {
+                    knob: Some(1),
+                    ..Switches::default()
+                },
                 ..none
             },
             // Off has no options.

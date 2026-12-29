@@ -2,13 +2,13 @@
 
 Companion to [FLOW-DESIGN.md](FLOW-DESIGN.md), which records *why* this
 protocol looks the way it does (transport choice, encoding choice, BYON,
-no-relay). This document is the *what*: the normative contract two OpenLogi
+no-relay). This document is the *what*: the normative contract two Molette
 agents implement. The authoritative message schema is
-[`flow.v1.proto`](../crates/openlogi-flow/proto/flow.v1.proto); this file
+[`flow.v1.proto`](../crates/molette-flow/proto/flow.v1.proto); this file
 defines everything protobuf cannot express — framing, stream binding, state
 machines, canonical byte forms, timeouts, and the evolution rules.
 
-The schema lives under `crates/openlogi-flow/proto/` so code generation and
+The schema lives under `crates/molette-flow/proto/` so code generation and
 the wire contract cannot drift apart. This normative specification remains in
 `docs/`; edits to either are reviewed against the evolution rules at the
 bottom.
@@ -77,7 +77,7 @@ Every stream payload and datagram is a sequence of frames:
   makes new notifications backward-deployable); as a request on a bi-stream,
   answer `Error UNSUPPORTED_KIND`. Decode never desyncs: the envelope always
   says how much to skip.
-- Payloads are protobuf (`openlogi.flow.v1`); a payload that fails to decode
+- Payloads are protobuf (`molette.flow.v1`); a payload that fails to decode
   as its kind's message is `Error INVALID` / frame-drop by the same
   notification-vs-request rule.
 
@@ -144,7 +144,7 @@ A (initiator)                       B (responder)
   fresh for each ceremony. They are separate from the `Hello` session
   nonces.
 - **Commitment**: `PairStart.nonce_commitment =
-  SHA-256("openlogi-flow-pair-commit-v1" ‖ pkA ‖ pkB ‖ nA)` (32 bytes),
+  SHA-256("molette-flow-pair-commit-v1" ‖ pkA ‖ pkB ‖ nA)` (32 bytes),
   with `pkA` = initiator key and `pkB` = responder key. B answers a
   commitment of any other length with `Error INVALID`. If `PairReveal.nonce`
   does not open the commitment, B answers `Error INVALID` and aborts with
@@ -159,7 +159,7 @@ A (initiator)                       B (responder)
   **sent and received** a `PairConfirm`; it persists the peer's key and
   answers/expects `PairOutcome{PAIRED}`.
 - **Code derivation (SAS)**: both sides compute
-  `HKDF-SHA256(salt = hA ‖ hB, ikm = pkA ‖ pkB ‖ nA ‖ nB, info = "openlogi-flow-sas-v1")`,
+  `HKDF-SHA256(salt = hA ‖ hB, ikm = pkA ‖ pkB ‖ nA ‖ nB, info = "molette-flow-sas-v1")`,
   take the first 4 output bytes as a big-endian integer, `mod 1_000_000`,
   and render the result as 6 digits. `pk` = the 32-byte Ed25519 keys, `n` =
   the pairing nonces, and `h` = SHA-256 of each side's encoded `Hello`
@@ -172,8 +172,8 @@ A (initiator)                       B (responder)
   authentication.
 - Fixed test vector (keys `00..1f` / `20..3f`, nonces `00..0f` / `10..1f`,
   `h` = SHA-256 of `"initiator hello"` / `"responder hello"`): commitment
-  `8d89a09a832cc87779e32053024ef40dbe98bacaacefb05ff934eda83902b31f`,
-  code `469603`.
+  `b10cdc941ef00ce50c1000d681f7bd955e48bb4a3254f15a471ca4648f236ebd`,
+  code `593054`.
 - Abort paths: `PairAbort{USER_CANCELLED | CODE_MISMATCH}` from either side;
   `PairOutcome{TIMEOUT}` after `PairPrompted.timeout_ms` (default 120 s), and
   `PairAbort{TIMEOUT}` from a side whose deadline passed, so the other side
@@ -251,7 +251,7 @@ rendering, X11/Wayland are lazy by construction).
   transfer; `ChunkEnd.sha256` (when present) covers the assembled bytes from
   the requested offset.
 - Files (`CLIPBOARD_FILES`): the announce lists mime
-  `application/x-openlogi-files`; its fetched payload decodes as `FileList`;
+  `application/x-molette-files`; its fetched payload decodes as `FileList`;
   each file then streams via `FileFetch{sequence, file_index, offset}` with
   the identical bulk shape. `relative_path` must be relative, `/`-separated,
   free of `..` — the receiver rejects violations and places files under its

@@ -1,27 +1,18 @@
-//! Device renders and hotspots from OpenLogi's asset cache, shared with the
-//! OpenLogi app. A model that is not cached yet is downloaded once, unless the
-//! user turned asset downloads off.
+//! Device renders and hotspots, from the local image cache. A model without
+//! images shows none: Molette downloads nothing.
 
-use std::collections::HashSet;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::path::PathBuf;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use openlogi_assets::http::safe_component_path;
-use openlogi_assets::index::{
+use molette_assets::index::{
     BUTTONS_RENDER_FILES, DeviceEntry, FRONT_RENDER_FILES, INDEX_NAME, Index, METADATA_FILES,
 };
-use openlogi_assets::{AssetRegistry, DepotManifest, Metadata};
-use openlogi_core::device::DeviceModelInfo;
-use openlogi_core::paths;
+use molette_assets::{DepotManifest, Metadata, safe_component_path};
+use molette_core::device::DeviceModelInfo;
+use molette_core::paths;
 use serde::Deserialize;
-use tracing::warn;
-
-/// Model ids a download was already attempted for in this session.
-#[derive(Default)]
-pub struct Downloads(Mutex<HashSet<String>>);
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -110,26 +101,6 @@ impl Depot {
         Some(format!("data:image/png;base64,{}", STANDARD.encode(bytes)))
     }
 
-    /// The manifest's render files for this device's colour variant.
-    fn variant_files(&self) -> Vec<String> {
-        let Ok(manifest) = DepotManifest::load_from(&self.dir.join("manifest.json")) else {
-            return Vec::new();
-        };
-        self.entry
-            .model_id_candidates()
-            .flat_map(|model| {
-                [
-                    "device_image",
-                    "device_buttons_image",
-                    "device_camera_image",
-                ]
-                .into_iter()
-                .filter_map(|key| manifest.resource_for_variant(model, self.variant, key))
-            })
-            .map(ToOwned::to_owned)
-            .collect()
-    }
-
     pub fn hotspots(&self) -> Vec<Hotspot> {
         let Some(metadata) = METADATA_FILES
             .iter()
@@ -147,76 +118,4 @@ impl Depot {
             })
             .collect()
     }
-
-    fn is_complete(&self) -> bool {
-        self.entry
-            .baseline_files()
-            .iter()
-            .all(|name| self.dir.join(name).is_file())
-    }
-}
-
-impl Downloads {
-    /// Download the renders of a model that is not cached. Blocking; returns
-    /// whether new files landed.
-    pub fn ensure(&self, candidates: &[String], variant: u8) -> bool {
-        let Some(first) = candidates.first() else {
-            return false;
-        };
-        if Depot::cached(candidates, variant).is_some_and(|depot| depot.is_complete()) {
-            return false;
-        }
-        if !self
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(first.clone())
-        {
-            return false;
-        }
-        let Some(root) = cache_root() else {
-            return false;
-        };
-        match download(&root, candidates, variant) {
-            Ok(landed) => landed,
-            Err(error) => {
-                warn!(%error, "could not download the device render");
-                false
-            }
-        }
-    }
-}
-
-fn download(
-    root: &Path,
-    candidates: &[String],
-    variant: u8,
-) -> Result<bool, Box<dyn std::error::Error>> {
-    fs::create_dir_all(root)?;
-    let registry = AssetRegistry::load(None, root)?;
-    let Some((id, entry)) = find(registry.index(), candidates) else {
-        return Ok(false);
-    };
-    let dir = safe_component_path(root, id, "asset depot")?;
-    fs::create_dir_all(&dir)?;
-    let fetch = |name: &str| -> Result<(), Box<dyn std::error::Error>> {
-        if let Some(file) = entry.files.iter().find(|file| file.name == name) {
-            registry
-                .client()
-                .fetch_entry_if_stale(&entry.asset_path, &dir, file)?;
-        }
-        Ok(())
-    };
-    for name in entry.baseline_files() {
-        fetch(name)?;
-    }
-    if let Some(name) = entry.preferred_file(&BUTTONS_RENDER_FILES) {
-        fetch(name)?;
-    }
-    if let Some(depot) = Depot::cached(candidates, variant) {
-        for name in depot.variant_files() {
-            fetch(&name)?;
-        }
-    }
-    Ok(true)
 }
