@@ -46,6 +46,8 @@ Mode Windows, Android ou Mac, touche Windows bloquée, rôle du bouton rotatif, 
 
 Donnez un autre rôle aux boutons ▭, ∧, ∨ et volume de la Norwii N76. Les deux boutons de volume changent dans toutes les applications, sans toucher à ceux du clavier. Les trois autres changent dans les applications que vous choisissez, comme PowerPoint : la télécommande y envoie les mêmes touches qu'un clavier, donc Tab et les flèches haut et bas du clavier y changent aussi.
 
+<img src="apps/molette/docs/presenter.png" width="720" alt="Réglages de la télécommande Norwii N76 : action de chaque bouton et applications concernées">
+
 ### Régler votre casque
 
 Volume, micro, retour de votre voix, batterie et extinction automatique du PRO X 2 LIGHTSPEED. Pour les casques Shokz en Bluetooth, comme l'OpenRun Pro 2 : volume, micro et batterie.
