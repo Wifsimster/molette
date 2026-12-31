@@ -97,7 +97,9 @@ export interface Settings {
   lowBatteryThreshold: number
   /** Announce a battery again every day until it is charged. */
   lowBatteryReminder: boolean
-  /** Ids of the devices that are never announced. */
+  /** Announce a battery that is full and still on its cable. */
+  fullBatteryNotifications: boolean
+  /** Ids of the devices that are never announced, low or full. */
   lowBatteryMuted: string[]
   lockKeyNotifications: boolean
   captureMouseEvents: boolean
@@ -224,11 +226,12 @@ export interface KeyboardSettings {
 
 export type KeyboardChange = Partial<Omit<KeyboardSettings, "palette">>
 
-/** A battery to charge, as the alert window shows it. */
+/** A battery to charge or to unplug, as the alert window shows it. */
 export interface BatteryAlert {
   name: string
-  /** Null for a device that only knows it is low. */
+  /** Null for a device that only knows a rough level. */
   percentage: number | null
+  full: boolean
 }
 
 export interface AppError {

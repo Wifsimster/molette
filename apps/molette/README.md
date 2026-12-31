@@ -76,7 +76,7 @@ repository keeps `0.0.0`.
 
 The agent runs `molette --background` every fifteen minutes (`app_timer.rs`). That
 process has no window. It shows a window above the others for the batteries that
-have run low (`alerts.rs`), installs a new version if there is one (`update.rs`), and
+have run low or finished charging (`alerts.rs`), installs a new version if there is one (`update.rs`), and
 leaves. If the app is open, it takes the request over, and installs once its
 window closes. The settings page can also ask for a check (`check_update`).
 

@@ -519,6 +519,7 @@ pub struct SettingsPatch {
     low_battery_notifications: Option<bool>,
     low_battery_threshold: Option<u8>,
     low_battery_reminder: Option<bool>,
+    full_battery_notifications: Option<bool>,
     low_battery_muted: Option<BTreeSet<String>>,
     lock_key_notifications: Option<bool>,
     capture_mouse_events: Option<bool>,
@@ -539,6 +540,10 @@ pub async fn set_settings(app: AppHandle, patch: SettingsPatch) -> Result<()> {
             (
                 &mut settings.low_battery_reminder,
                 patch.low_battery_reminder,
+            ),
+            (
+                &mut settings.full_battery_notifications,
+                patch.full_battery_notifications,
             ),
             (
                 &mut settings.lock_key_notifications,
@@ -567,10 +572,12 @@ pub async fn set_settings(app: AppHandle, patch: SettingsPatch) -> Result<()> {
     .await
 }
 
-/// Show what a low-battery alert looks like.
+/// Show what the battery alerts look like.
 #[tauri::command]
 pub async fn try_battery_alert(app: AppHandle) -> Result<()> {
-    alerts::try_out(&app).map_err(|error| AppError::new("alert_error", error.to_string()))
+    let (config, _) = load_config();
+    alerts::try_out(&app, &config.app_settings)
+        .map_err(|error| AppError::new("alert_error", error.to_string()))
 }
 
 #[tauri::command]

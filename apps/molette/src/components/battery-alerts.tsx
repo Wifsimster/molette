@@ -13,7 +13,7 @@ export interface BatteryDevice {
 
 const save = (patch: Partial<Settings>) => void attempt(api.setSettings(patch))
 
-/** When Molette reminds the user to charge a device, and which ones. */
+/** When Molette tells the user to charge or unplug a device, and which ones. */
 export function BatteryAlerts({
   settings,
   devices,
@@ -25,20 +25,22 @@ export function BatteryAlerts({
   const [threshold, setThreshold] = useState(saved)
   useEffect(() => setThreshold(saved), [saved])
   const muted = settings.lowBatteryMuted
+  const { lowBatteryNotifications: low, fullBatteryNotifications: full } =
+    settings
 
   return (
     <Section
       title="Alertes de batterie"
-      help="Un message s’affiche au premier plan, en bas à droite de l’écran, quand un appareil est à recharger. Il reste là jusqu’à ce que vous le fermiez. Molette lit les batteries toutes les 15 minutes, même fenêtre fermée."
+      help="Un message s’affiche au premier plan, en bas à droite de l’écran, quand un appareil est à recharger ou à débrancher. Il reste là jusqu’à ce que vous le fermiez. Molette lit les batteries toutes les 15 minutes, même fenêtre fermée."
     >
       <SwitchRow
         label="Me prévenir quand une batterie est faible"
-        checked={settings.lowBatteryNotifications}
+        checked={low}
         onChange={(lowBatteryNotifications) =>
           save({ lowBatteryNotifications })
         }
       />
-      {settings.lowBatteryNotifications && (
+      {low && (
         <>
           <SliderRow
             label="Seuil d’alerte"
@@ -56,6 +58,18 @@ export function BatteryAlerts({
             checked={settings.lowBatteryReminder}
             onChange={(lowBatteryReminder) => save({ lowBatteryReminder })}
           />
+        </>
+      )}
+      <SwitchRow
+        label="Me prévenir quand un appareil est chargé à 100 %"
+        help="Une seule alerte par charge, tant que l’appareil est branché. Le clavier AULA F75 ne donne pas son niveau pendant la charge : il n’est pas concerné."
+        checked={full}
+        onChange={(fullBatteryNotifications) =>
+          save({ fullBatteryNotifications })
+        }
+      />
+      {(low || full) && (
+        <>
           {devices.map(({ id, name }) => (
             <SwitchRow
               key={id}
