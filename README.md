@@ -56,11 +56,11 @@ Niveau, coupure et essai en direct du Blue Yeti, sans rien enregistrer. Un clic 
 
 ### Recharger avant la panne
 
-Un message s'affiche au premier plan quand la souris, le clavier ou le casque est à recharger, même si Molette est fermée. Il reste à l'écran jusqu'à ce que vous le fermiez. Vous choisissez le seuil, les appareils concernés et le rappel quotidien.
+Un message s'affiche au premier plan quand la souris, le clavier ou le casque est à recharger, même si Molette est fermée. Un autre vous dit quand la souris ou le casque, encore branché, est chargé à 100 %. Les messages restent à l'écran jusqu'à ce que vous les fermiez. Vous choisissez le seuil, les appareils concernés et le rappel quotidien.
 
-<img src="apps/molette/docs/battery-alert.png" width="380" alt="Alerte : il reste 15 %, à recharger">
+<img src="apps/molette/docs/battery-alert.png" width="380" alt="Alertes : il reste 15 %, à recharger ; chargé à 100 %, à débrancher">
 
-<img src="apps/molette/docs/battery-alerts.png" width="720" alt="Réglages des alertes de batterie : seuil, rappel quotidien et appareils">
+<img src="apps/molette/docs/battery-alerts.png" width="720" alt="Réglages des alertes de batterie : seuil, rappel quotidien, charge terminée et appareils">
 
 ### Être bien cadré en visio
 

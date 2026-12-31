@@ -1,4 +1,4 @@
-//! On-screen alerts for batteries that need charging.
+//! On-screen alerts for batteries that need charging, or that are done.
 //!
 //! Molette draws them in a small window of its own, above the others. Windows
 //! would hide its notifications while "Do not disturb" is on.
@@ -7,7 +7,7 @@
 //! headsets and the keyboard. What was already announced is kept in a file,
 //! because no process lives from one run to the next.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -15,11 +15,11 @@ use std::sync::{Mutex as StdMutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use molette_core::config::{AppSettings, Config};
-use molette_core::device::{BatteryLevel, BatteryStatus};
+use molette_core::device::{BatteryInfo, BatteryLevel, BatteryStatus};
 use molette_core::paths;
 use molette_ipc::client::{Observer, connect_as};
 use molette_ipc::{AgentSnapshot, ClientKind};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::utils::config::Color;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tokio::sync::Mutex;
@@ -29,14 +29,21 @@ use crate::agent::AgentLink;
 use crate::view::live_devices;
 use crate::{headset, keyboard, view};
 
-/// How far above the threshold a battery must climb to count as charged, so
-/// that a reading wobbling around it is not announced twice.
-const RECHARGED: u8 = 10;
+/// How far a battery must move away from what was announced, so that a reading
+/// wobbling around it is not announced twice.
+const MARGIN_PERCENT: u8 = 10;
 const REMINDER: u64 = 24 * 60 * 60;
 const AGENT_ANSWER: Duration = Duration::from_secs(5);
 
-/// When each low battery was last announced, in seconds since 1970.
-type Announced = BTreeMap<String, u64>;
+/// What the user was already told.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Announced {
+    /// When each low battery was last announced, in seconds since 1970.
+    low: BTreeMap<String, u64>,
+    /// The batteries announced as full since they were last used.
+    full: BTreeSet<String>,
+}
 
 /// The window that shows the alerts.
 pub const WINDOW: &str = "alert";
@@ -47,13 +54,15 @@ const WIDTH: f64 = 380.0;
 const ROW: f64 = 72.0;
 const MARGIN: f64 = 16.0;
 
-/// A low battery on screen until the user closes the window.
+/// A low or full battery, on screen until the user closes the window.
 #[derive(Debug, Clone, Serialize)]
 pub struct Alert {
     #[serde(skip)]
     id: String,
     name: String,
     percentage: Option<u8>,
+    /// To unplug rather than to charge.
+    full: bool,
 }
 
 #[derive(Default)]
@@ -73,7 +82,10 @@ struct Reading {
     id: String,
     name: String,
     charge: Charge,
+    /// On the cable, even once full.
     charging: bool,
+    /// Full and still on the cable.
+    full: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -93,24 +105,40 @@ pub async fn check(app: &AppHandle) {
         return;
     };
     let settings = &config.app_settings;
+    let mut announced = load();
+    // Turning alerts back on starts afresh.
     if !settings.low_battery_notifications {
-        // Turning the alerts back on starts afresh.
-        save(&Announced::new());
+        announced.low.clear();
+    }
+    if !settings.full_battery_notifications {
+        announced.full.clear();
+    }
+    if !settings.low_battery_notifications && !settings.full_battery_notifications {
+        save(&announced);
         return;
     }
-    let mut announced = load();
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs());
     let mut due = readings(app, &config).await;
-    due.retain(|reading| is_due(&mut announced, reading, settings, now));
+    due.retain(|reading| {
+        // Both look at every reading: each forgets what is over.
+        let low = is_low_due(&mut announced.low, reading, settings, now);
+        let full = is_full_due(&mut announced.full, reading, settings);
+        low || full
+    });
     let alerts: Vec<Alert> = due.into_iter().map(Alert::from).collect();
     if !alerts.is_empty() {
-        let ids: Vec<String> = alerts.iter().map(|alert| alert.id.clone()).collect();
-        match show(app, alerts) {
+        match show(app, alerts.clone()) {
             Ok(()) => {
-                info!(devices = ?ids, "announced low batteries");
-                announced.extend(ids.into_iter().map(|id| (id, now)));
+                info!(?alerts, "announced batteries");
+                for Alert { id, full, .. } in alerts {
+                    if full {
+                        announced.full.insert(id);
+                    } else {
+                        announced.low.insert(id, now);
+                    }
+                }
             }
             Err(error) => warn!(%error, "could not show a battery alert"),
         }
@@ -118,13 +146,18 @@ pub async fn check(app: &AppHandle) {
     save(&announced);
 }
 
-/// Whether to announce this battery now. Forgets it once it is charged.
-fn is_due(announced: &mut Announced, reading: &Reading, settings: &AppSettings, now: u64) -> bool {
+/// Whether to announce this battery as low now. Forgets it once it is charged.
+fn is_low_due(
+    announced: &mut BTreeMap<String, u64>,
+    reading: &Reading,
+    settings: &AppSettings,
+    now: u64,
+) -> bool {
     let threshold = settings.low_battery_threshold;
     let (low, recharged) = match reading.charge {
         Charge::Percent(percent) => (
             percent <= threshold,
-            percent >= threshold.saturating_add(RECHARGED).min(100),
+            percent >= threshold.saturating_add(MARGIN_PERCENT).min(100),
         ),
         Charge::Level { low } => (low, !low),
     };
@@ -132,7 +165,10 @@ fn is_due(announced: &mut Announced, reading: &Reading, settings: &AppSettings, 
         announced.remove(&reading.id);
         return false;
     }
-    if !low || settings.low_battery_muted.contains(&reading.id) {
+    if !low
+        || !settings.low_battery_notifications
+        || settings.low_battery_muted.contains(&reading.id)
+    {
         return false;
     }
     announced
@@ -140,9 +176,33 @@ fn is_due(announced: &mut Announced, reading: &Reading, settings: &AppSettings, 
         .is_none_or(|last| settings.low_battery_reminder && now.saturating_sub(*last) >= REMINDER)
 }
 
+/// Whether to announce this battery as full now. Forgets it once it was used
+/// off its cable: on it, a full battery goes down a little, then up again.
+fn is_full_due(
+    announced: &mut BTreeSet<String>,
+    reading: &Reading,
+    settings: &AppSettings,
+) -> bool {
+    let used = match reading.charge {
+        Charge::Percent(percent) if reading.charging => percent <= 100 - MARGIN_PERCENT,
+        Charge::Percent(percent) => percent < 100,
+        Charge::Level { .. } => !reading.charging,
+    };
+    if !reading.full {
+        if used {
+            announced.remove(&reading.id);
+        }
+        return false;
+    }
+    settings.full_battery_notifications
+        && !settings.low_battery_muted.contains(&reading.id)
+        && !announced.contains(&reading.id)
+}
+
 impl From<Reading> for Alert {
     fn from(reading: Reading) -> Self {
         Self {
+            full: reading.full,
             id: reading.id,
             name: reading.name,
             percentage: match reading.charge {
@@ -153,14 +213,22 @@ impl From<Reading> for Alert {
     }
 }
 
-/// Show a sample, so the user knows what to expect.
-pub fn try_out(app: &AppHandle) -> tauri::Result<()> {
-    let sample = Alert {
-        id: "sample".into(),
-        name: "Exemple".into(),
-        percentage: Some(15),
+/// Show a sample of each alert that is on, so the user knows what to expect.
+pub fn try_out(app: &AppHandle, settings: &AppSettings) -> tauri::Result<()> {
+    let sample = |id: &str, name: &str, percentage, full| Alert {
+        id: id.into(),
+        name: name.into(),
+        percentage: Some(percentage),
+        full,
     };
-    show(app, vec![sample])
+    let mut samples = Vec::new();
+    if settings.low_battery_notifications {
+        samples.push(sample("sample-low", "Exemple à recharger", 15, false));
+    }
+    if settings.full_battery_notifications {
+        samples.push(sample("sample-full", "Exemple chargé", 100, true));
+    }
+    show(app, samples)
 }
 
 /// Add alerts to the window, opening it in the corner of the main screen. It
@@ -176,7 +244,7 @@ fn show(app: &AppHandle, alerts: Vec<Alert>) -> tauri::Result<()> {
         window
     } else {
         WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::default())
-            .title("Batterie faible")
+            .title("Batterie")
             .background_color(Color(10, 10, 10, 255))
             .decorations(false)
             .resizable(false)
@@ -252,11 +320,21 @@ fn of_agent(config: &Config, snapshot: &AgentSnapshot) -> Vec<Reading> {
                     battery.status,
                     BatteryStatus::Charging | BatteryStatus::ChargingSlow | BatteryStatus::Full
                 ),
+                full: is_full(battery),
                 name: view::device_name(config, &device),
                 id: device.key,
             })
         })
         .collect()
+}
+
+/// Some mice say when they are done, others keep charging at 100 %.
+fn is_full(battery: &BatteryInfo) -> bool {
+    match battery.status {
+        BatteryStatus::Full => true,
+        BatteryStatus::Charging | BatteryStatus::ChargingSlow => battery.percentage == Some(100),
+        _ => false,
+    }
 }
 
 fn of_headsets() -> Vec<Reading> {
@@ -271,6 +349,7 @@ fn of_headsets() -> Vec<Reading> {
                 name: headset.name.into(),
                 charge: Charge::Percent(battery.percentage),
                 charging: battery.charging,
+                full: battery.charging && battery.percentage == 100,
             })
         })
         .collect()
@@ -289,6 +368,8 @@ fn of_keyboards() -> Vec<Reading> {
             // Without a percentage, the cable is in.
             charge: Charge::Percent(keyboard.battery.percentage.unwrap_or(100)),
             charging: keyboard.battery.charging,
+            // It answers 100 as soon as the cable is in.
+            full: false,
         })
         .collect()
 }
@@ -328,16 +409,17 @@ mod tests {
             name: "Mouse".into(),
             charge: Charge::Percent(percent),
             charging,
+            full: charging && percent == 100,
         }
     }
 
     /// Feed readings in order and tell which ones are announced.
     fn run(settings: &AppSettings, readings: &[(u8, bool, u64)]) -> Vec<bool> {
-        let mut announced = Announced::new();
+        let mut announced = BTreeMap::new();
         readings
             .iter()
             .map(|&(percent, charging, now)| {
-                let due = is_due(&mut announced, &reading(percent, charging), settings, now);
+                let due = is_low_due(&mut announced, &reading(percent, charging), settings, now);
                 if due {
                     announced.insert("mouse".into(), now);
                 }
@@ -390,15 +472,92 @@ mod tests {
     #[test]
     fn a_device_without_a_percentage_is_announced_by_its_level() {
         let settings = AppSettings::default();
-        let mut announced = Announced::new();
+        let mut announced = BTreeMap::new();
         let mut at = |low| {
             let reading = Reading {
                 charge: Charge::Level { low },
                 ..reading(0, false)
             };
-            is_due(&mut announced, &reading, &settings, 0)
+            is_low_due(&mut announced, &reading, &settings, 0)
         };
         assert!(!at(false));
         assert!(at(true));
+    }
+
+    /// Feed readings in order and tell which ones are announced as full.
+    fn run_full(settings: &AppSettings, readings: &[(u8, bool)]) -> Vec<bool> {
+        let mut announced = BTreeSet::new();
+        readings
+            .iter()
+            .map(|&(percent, charging)| {
+                let due = is_full_due(&mut announced, &reading(percent, charging), settings);
+                if due {
+                    announced.insert("mouse".into());
+                }
+                due
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_full_battery_is_announced_once_until_used() {
+        assert_eq!(
+            run_full(
+                &AppSettings::default(),
+                &[
+                    (99, true),
+                    (100, true),
+                    (100, true),
+                    // Topped up on the cable, then unplugged for a moment.
+                    (98, true),
+                    (100, true),
+                    (100, false),
+                    (100, true),
+                    // Used, then charged again.
+                    (97, false),
+                    (100, true),
+                ]
+            ),
+            [false, true, false, false, false, false, false, false, true]
+        );
+    }
+
+    #[test]
+    fn a_full_battery_off_its_cable_is_not_announced() {
+        assert_eq!(run_full(&AppSettings::default(), &[(100, false)]), [false]);
+    }
+
+    #[test]
+    fn each_kind_of_alert_has_its_switch_and_shares_the_muted_devices() {
+        let mut settings = AppSettings {
+            low_battery_notifications: false,
+            ..AppSettings::default()
+        };
+        assert_eq!(run(&settings, &[(5, false, 0)]), [false]);
+        assert_eq!(run_full(&settings, &[(100, true)]), [true]);
+        settings.low_battery_muted.insert("mouse".into());
+        assert_eq!(run_full(&settings, &[(100, true)]), [false]);
+        settings = AppSettings {
+            full_battery_notifications: false,
+            ..AppSettings::default()
+        };
+        assert_eq!(run(&settings, &[(5, false, 0)]), [true]);
+        assert_eq!(run_full(&settings, &[(100, true)]), [false]);
+    }
+
+    #[test]
+    fn a_mouse_is_full_when_it_says_so_or_charges_at_100() {
+        let full = |percentage, status| {
+            is_full(&BatteryInfo {
+                percentage,
+                level: BatteryLevel::Full,
+                status,
+            })
+        };
+        assert!(full(None, BatteryStatus::Full));
+        assert!(full(Some(100), BatteryStatus::Charging));
+        assert!(!full(Some(99), BatteryStatus::Charging));
+        assert!(!full(None, BatteryStatus::Charging));
+        assert!(!full(Some(100), BatteryStatus::Discharging));
     }
 }

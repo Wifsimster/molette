@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { chargeOf, chargeText, toneOf } from "./battery"
+import { alertText, chargeOf, chargeText, toneOf } from "./battery"
 
 describe("battery", () => {
   it("changes tone at 20 and 50 %", () => {
@@ -28,5 +28,14 @@ describe("battery", () => {
     expect(chargeText({ fill: 100, percentage: null, charging: true })).toBe(
       "En charge"
     )
+  })
+
+  it("asks to charge a low battery and to unplug a full one", () => {
+    const text = (percentage: number | null, full: boolean) =>
+      alertText({ name: "MX", percentage, full })
+    expect(text(15, false)).toBe("Il reste 15 %, à recharger")
+    expect(text(null, false)).toBe("Batterie faible, à recharger")
+    expect(text(100, true)).toBe("Chargé à 100 %, à débrancher")
+    expect(text(null, true)).toBe("Batterie chargée, à débrancher")
   })
 })

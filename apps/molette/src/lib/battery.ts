@@ -1,4 +1,4 @@
-import type { Battery } from "@/lib/types"
+import type { Battery, BatteryAlert } from "@/lib/types"
 
 export interface Charge {
   /** 0 to 100. */
@@ -31,6 +31,17 @@ export function chargeOf({ percentage, level, status }: Battery): Charge | null 
 export function toneOf(fill: number): Tone {
   if (fill <= LOW) return "low"
   return fill <= MEDIUM ? "medium" : "high"
+}
+
+export function alertText({ percentage, full }: BatteryAlert): string {
+  if (full) {
+    return percentage === null
+      ? "Batterie chargée, à débrancher"
+      : `Chargé à ${percentage} %, à débrancher`
+  }
+  return percentage === null
+    ? "Batterie faible, à recharger"
+    : `Il reste ${percentage} %, à recharger`
 }
 
 export function chargeText({ fill, percentage, charging }: Charge): string {

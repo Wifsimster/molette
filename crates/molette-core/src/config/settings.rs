@@ -307,7 +307,11 @@ pub struct AppSettings {
     /// Whether a battery that stays low is announced again every day.
     #[serde(default = "default_true")]
     pub low_battery_reminder: bool,
-    /// Devices whose battery is never announced.
+    /// Whether the user is told when a device on charge is full, so they can
+    /// unplug it. **On by default.**
+    #[serde(default = "default_true")]
+    pub full_battery_notifications: bool,
+    /// Devices whose battery is never announced, low or full.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub low_battery_muted: BTreeSet<String>,
     /// Whether the overlay briefly shows a lock key a keyboard turned on or
@@ -528,6 +532,7 @@ impl Default for AppSettings {
             low_battery_notifications: true,
             low_battery_threshold: default_low_battery_threshold(),
             low_battery_reminder: true,
+            full_battery_notifications: true,
             low_battery_muted: BTreeSet::new(),
             lock_key_notifications: true,
             animate_desktop_switch: true,
@@ -708,6 +713,7 @@ impl Default for MomentumScrolling {
 /// ([`AppSettings::show_in_menu_bar`], [`AppSettings::capture_mouse_events`],
 /// [`AppSettings::auto_download_assets`],
 /// [`AppSettings::low_battery_notifications`],
+/// [`AppSettings::full_battery_notifications`],
 /// [`AppSettings::animate_desktop_switch`]), so configs predating a field keep
 /// the out-of-the-box behavior.
 fn default_true() -> bool {
