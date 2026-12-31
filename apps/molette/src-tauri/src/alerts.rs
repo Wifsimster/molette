@@ -348,8 +348,8 @@ fn of_headsets() -> Vec<Reading> {
                 id: headset.model,
                 name: headset.name.into(),
                 charge: Charge::Percent(battery.percentage),
-                charging: battery.charging,
-                full: battery.charging && battery.percentage == 100,
+                charging: battery.charging || battery.full,
+                full: battery.full || (battery.charging && battery.percentage == 100),
             })
         })
         .collect()
@@ -520,6 +520,19 @@ mod tests {
             ),
             [false, true, false, false, false, false, false, false, true]
         );
+    }
+
+    #[test]
+    fn a_charge_that_ends_below_100_is_announced_once() {
+        let settings = AppSettings::default();
+        let mut announced = BTreeSet::new();
+        let done = Reading {
+            full: true,
+            ..reading(97, true)
+        };
+        assert!(is_full_due(&mut announced, &done, &settings));
+        announced.insert(done.id.clone());
+        assert!(!is_full_due(&mut announced, &done, &settings));
     }
 
     #[test]
