@@ -246,6 +246,8 @@ pub(crate) enum WatcherEvent {
     Inventory(watchers::inventory::InventoryEvent),
     /// Camera activity flipped.
     Camera(bool),
+    /// The presentation remote's receiver was plugged in or removed.
+    Presenter(bool),
     App(watchers::foreground_app::ForegroundUpdate),
     Pointer(molette_hook::PointerContext),
     /// The Accessibility grant flipped.
@@ -267,6 +269,7 @@ pub(crate) enum WatcherEvent {
 pub(crate) enum Watcher {
     Inventory,
     Camera,
+    Presenter,
     App,
     Pointer,
     Accessibility,
@@ -324,6 +327,11 @@ pub(crate) fn spawn_state_watchers(
             watchers::camera::spawn(Duration::from_secs(1)),
             Watcher::Camera,
             WatcherEvent::Camera,
+        ),
+        tagged(
+            watchers::presenter::spawn(),
+            Watcher::Presenter,
+            WatcherEvent::Presenter,
         ),
         tagged(
             watchers::foreground_app::spawn(),

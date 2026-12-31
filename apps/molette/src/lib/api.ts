@@ -14,6 +14,8 @@ import type {
   KeyboardChange,
   KeyboardSettings,
   Microphone,
+  Presenter,
+  PresenterButton,
   HeadsetSettings,
   Hosts,
   ScrollSettings,
@@ -111,6 +113,12 @@ export const api = {
   watchMicrophone: (id: string, onLevel: (level: number) => void) =>
     invoke<void>("watch_microphone", { id, onLevel: new Channel(onLevel) }),
   unwatchMicrophone: () => invoke<void>("unwatch_microphone"),
+
+  presenters: () => invoke<Presenter[]>("list_presenters"),
+  setPresenterButton: (button: PresenterButton, action: ActionValue | null) =>
+    invoke<void>("set_presenter_button", { button, action }),
+  setPresenterApp: (program: string, active: boolean) =>
+    invoke<void>("set_presenter_app", { program, active }),
 
   keyboards: () => invoke<Keyboard[]>("list_keyboards"),
   readKeyboard: (id: string) =>

@@ -486,7 +486,7 @@ fn key_input(key: Key, key_up: bool) -> INPUT {
                 wScan: key.scan,
                 dwFlags: flags,
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: super::SYNTHETIC_KEY_EXTRA_INFO,
             },
         },
     }

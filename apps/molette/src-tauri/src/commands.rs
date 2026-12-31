@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use molette_core::binding::{Action, Binding, ButtonId, GestureDirection, default_binding_for};
 use molette_core::config::{
-    Config, ConfigError, ConfigFile, ScrollResolution, SmartShift, ThumbwheelSensitivity,
+    Config, ConfigError, ConfigFile, PresenterButton, ScrollResolution, SmartShift,
+    ThumbwheelSensitivity,
 };
 use molette_core::device_order::PhysicalDeviceKey;
 use molette_core::hid::{
@@ -31,6 +32,7 @@ use crate::error::AppError;
 use crate::headset::{self, HeadsetSettings, HeadsetView};
 use crate::keyboard::{self, KeyboardChange, KeyboardSettings, KeyboardView};
 use crate::mcp;
+use crate::presenter::{self, PresenterView};
 use crate::recorder;
 use crate::update::{self, Updates};
 use crate::view::{self, ActionView, AppView};
@@ -735,6 +737,45 @@ pub async fn watch_microphone(
 #[tauri::command]
 pub async fn unwatch_microphone() {
     audio::stop_watching();
+}
+
+// ── Presentation remotes ─────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn list_presenters() -> Result<Vec<PresenterView>> {
+    let (config, _) = load_config();
+    blocking(move || presenter::list(&config)).await?
+}
+
+/// Without an action, the button types its own key again.
+#[tauri::command]
+pub async fn set_presenter_button(
+    app: AppHandle,
+    button: PresenterButton,
+    action: Option<Action>,
+) -> Result<()> {
+    edit_config(&app, |config| {
+        let bindings = &mut config.presenter.bindings;
+        match &action {
+            Some(action) => bindings.insert(button, action.clone()),
+            None => bindings.remove(&button),
+        };
+    })
+    .await
+}
+
+/// Rebind the buttons in this program, or stop.
+#[tauri::command]
+pub async fn set_presenter_app(app: AppHandle, program: String, active: bool) -> Result<()> {
+    edit_config(&app, |config| {
+        let apps = &mut config.presenter.apps;
+        if active {
+            apps.insert(program.clone());
+        } else {
+            apps.remove(&program);
+        }
+    })
+    .await
 }
 
 // ── Keyboards ────────────────────────────────────────────────────────────

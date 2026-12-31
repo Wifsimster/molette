@@ -439,6 +439,12 @@ impl Running {
             WatcherEvent::Camera(active) => {
                 self.orchestrator.lock().await.set_camera_active(active);
             }
+            WatcherEvent::Presenter(connected) => {
+                self.orchestrator
+                    .lock()
+                    .await
+                    .set_presenter_connected(connected);
+            }
             WatcherEvent::App(app) => self.apply_foreground(app).await,
             WatcherEvent::Pointer(context) if self.pointer_is_over_the_ring(context.target) => {
                 debug!("pointer is over the Actions Ring — keeping the profile that opened it");

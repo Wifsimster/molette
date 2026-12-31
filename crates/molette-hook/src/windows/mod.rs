@@ -15,6 +15,8 @@ mod hook;
 #[cfg(target_os = "windows")]
 pub(crate) mod pointer;
 #[cfg(target_os = "windows")]
+pub(crate) mod presenter;
+#[cfg(target_os = "windows")]
 pub(crate) mod probe;
 
 #[cfg(target_os = "windows")]

@@ -1,8 +1,8 @@
 # Molette
 
 A small, dark, French-language settings app for Logitech mice, headsets,
-microphones and webcams, the AULA F75 keyboard, and Shokz headsets and DJI
-microphones on Bluetooth. The interface is React and
+microphones and webcams, the AULA F75 keyboard, the Norwii N76
+presentation remote, and Shokz headsets and DJI microphones on Bluetooth. The interface is React and
 [shadcn/ui](https://ui.shadcn.com) in a [Tauri](https://tauri.app) window. A
 background service, `molette-agent`, owns the mouse and the input hook; its
 engine lives in [`crates/`](../../crates).
@@ -16,6 +16,7 @@ engine lives in [`crates/`](../../crates).
 | The same headset, Yeti microphones | Windows Core Audio (`audio.rs`) | volume, mute, default device, live level |
 | Shokz headsets, DJI Mic (Bluetooth) | Windows device tree (`bluetooth.rs`) and Core Audio | battery, volume, mute, default device, live level |
 | AULA F75 (2.4 GHz receiver) | direct HID (`keyboard.rs`) | battery, Windows/Android/Mac mode, Windows key lock, knob, response time, backlight, sleep |
+| Norwii N76 (USB receiver) | the agent's keyboard hook | the action of each button, and the applications they apply in |
 | Logitech webcams | UVC (`molette-camera`) | lens and image controls, preview |
 
 ## Files
@@ -102,6 +103,13 @@ administrator prompt.
   twice, with the bytes of the changed setting replaced, then reads it again. The
   block found before the first write is kept in
   `~/.local/share/molette/molette-f75-original.json`.
+- The N76's receiver is a plain USB keyboard. A low-level hook must decide on a
+  key before Windows says which keyboard sent it, and a withheld key is never
+  attributed at all. So ▭, ∧ and ∨ (Tab, up, down) are only rebound in chosen
+  applications with the receiver plugged in, and there on every keyboard. The
+  volume buttons also send a HID report just before their key, which the agent
+  reads (`crates/molette-hook/src/windows/presenter.rs`) to leave other
+  keyboards' volume keys alone. Long presses are other keys, sent by the remote.
 - Key presses are shown only while the Molette window has the focus. Nothing
   listens to the keyboard elsewhere. While a shortcut is recorded, a keyboard hook
   (`recorder.rs`) keeps the chord from programs that use it themselves; a chord

@@ -17,6 +17,7 @@ pub mod light;
 pub mod pairing;
 pub mod pointer;
 mod poll;
+pub mod presenter;
 mod retry;
 pub mod secure_input;
 pub mod shutdown;

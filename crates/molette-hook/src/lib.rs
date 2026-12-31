@@ -711,6 +711,23 @@ pub fn secure_input_app() -> Option<ForegroundApp> {
     }
 }
 
+/// Follow the presentation remote's receiver on a thread of its own, which also
+/// lets the hook recognise the remote's volume keys.
+///
+/// `on_state` hears whether the receiver is plugged in, at least at each
+/// change, until it returns `false`. Off Windows it hears nothing.
+pub fn watch_presenter(on_state: impl FnMut(bool) -> bool + Send + 'static) -> std::io::Result<()> {
+    #[cfg(target_os = "windows")]
+    {
+        windows::presenter::watch(on_state)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = on_state;
+        Ok(())
+    }
+}
+
 /// Failure to install or operate a native foreground-application observer.
 #[derive(Debug, Error)]
 #[non_exhaustive]

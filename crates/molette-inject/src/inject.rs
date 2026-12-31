@@ -722,6 +722,11 @@ pub fn action_device_path() -> Option<std::path::PathBuf> {
 /// value is arbitrary but distinctive ("OLGI"); real events carry `0` here.
 pub const SYNTHETIC_EVENT_USER_DATA: i64 = 0x4F4C_4749;
 
+/// The `dwExtraInfo` of every key Molette sends on Windows, so that its hook
+/// can tell its own keys from those Windows injects for a device, such as the
+/// volume keys. The value is arbitrary but distinctive ("MOLT").
+pub const SYNTHETIC_KEY_EXTRA_INFO: usize = 0x4D4F_4C54;
+
 /// Translate a platform-neutral USB HID keyboard usage to a Win32 virtual key.
 // Not `expect`: the lint fires in the `--lib` build and not in the `--test`
 // one, so an expectation is always unfulfilled for one of them.
