@@ -24,6 +24,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agent::{self, AgentLink};
 use crate::audio::Flow;
+use crate::audio::MicrophoneView;
 use crate::camera::CameraView;
 use crate::commands::{self, ScrollPatch};
 use crate::error::AppError;
@@ -172,7 +173,7 @@ enum Device {
     Agent(Box<DeviceView>),
     Keyboard(KeyboardView),
     Headset(HeadsetView),
-    Microphone(String),
+    Microphone(MicrophoneView),
     Webcam(CameraView),
 }
 
@@ -181,8 +182,8 @@ impl Device {
         match self {
             Self::Agent(device) => &device.name,
             Self::Keyboard(keyboard) => keyboard.name,
-            Self::Headset(headset) => headset.name,
-            Self::Microphone(name) => name,
+            Self::Headset(headset) => &headset.name,
+            Self::Microphone(microphone) => &microphone.name,
             Self::Webcam(camera) => &camera.name,
         }
     }
@@ -193,12 +194,12 @@ impl Device {
             Self::Keyboard(keyboard) => {
                 (json!("Keyboard"), keyboard.online, json!(keyboard.battery))
             }
-            Self::Headset(headset) => (
-                json!("Headset"),
-                headset.battery.is_some(),
-                json!(headset.battery),
+            Self::Headset(headset) => (json!("Headset"), headset.online, json!(headset.battery)),
+            Self::Microphone(microphone) => (
+                json!("Microphone"),
+                microphone.online,
+                json!(microphone.battery),
             ),
-            Self::Microphone(_) => (json!("Microphone"), true, Value::Null),
             Self::Webcam(_) => (json!("Webcam"), true, Value::Null),
         };
         json!({ "name": self.name(), "kind": kind, "online": online, "battery": battery })
@@ -297,7 +298,7 @@ impl Server {
         let headsets = kept("headsets", commands::list_headsets().await);
         devices.extend(headsets.into_iter().map(Device::Headset));
         let microphones = kept("microphones", commands::list_microphones().await);
-        devices.extend(microphones.into_iter().map(|m| Device::Microphone(m.name)));
+        devices.extend(microphones.into_iter().map(Device::Microphone));
         let cameras = kept("webcams", commands::list_cameras().await);
         devices.extend(cameras.into_iter().map(Device::Webcam));
         devices
@@ -338,7 +339,9 @@ impl Server {
                 view["settings"] = json!(commands::read_headset(headset.id.clone()).await.ok());
                 view["audio"] = read_audio(device.name()).await?;
             }
-            Device::Microphone(name) => view["audio"] = read_audio(name).await?,
+            Device::Microphone(microphone) => {
+                view["audio"] = read_audio(&microphone.name).await?;
+            }
             Device::Webcam(camera) => {
                 view["controls"] = json!(commands::read_camera(camera.id.clone()).await?);
             }

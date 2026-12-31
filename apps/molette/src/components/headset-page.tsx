@@ -1,5 +1,6 @@
 import { AudioSection, useAudio } from "@/components/audio-section"
 import { BatteryLabel } from "@/components/battery"
+import { OpenEarRender } from "@/components/bluetooth-render"
 import { PageHeader } from "@/components/page-header"
 import { Row, Section, SliderRow } from "@/components/row"
 import {
@@ -22,8 +23,7 @@ function sleepLabel(minutes: number): string {
 }
 
 export function HeadsetPage({ headset }: { headset: Headset }) {
-  const { battery } = headset
-  const online = battery !== null
+  const { battery, bluetooth, online } = headset
   const settings = useReading(() => api.readHeadset(headset.id), online, [
     headset.id,
   ])
@@ -39,11 +39,15 @@ export function HeadsetPage({ headset }: { headset: Headset }) {
     show(change)
     if (!(await attempt(work))) settings.reload()
   }
-  const detail = battery ? (
+  const detail = online ? (
     <>
-      Récepteur Lightspeed
-      <BatteryLabel charge={{ ...battery, fill: battery.percentage }} />
+      {bluetooth ? "Bluetooth" : "Récepteur Lightspeed"}
+      {battery && (
+        <BatteryLabel charge={{ ...battery, fill: battery.percentage }} />
+      )}
     </>
+  ) : bluetooth ? (
+    "Déconnecté"
   ) : (
     "Éteint"
   )
@@ -55,7 +59,9 @@ export function HeadsetPage({ headset }: { headset: Headset }) {
         <Render headset={headset} />
         {!online ? (
           <p className="text-sm text-muted-foreground">
-            Allumez le casque pour lire ses réglages.
+            {bluetooth
+              ? "Allumez le casque et connectez-le à ce PC pour régler le son."
+              : "Allumez le casque pour lire ses réglages."}
           </p>
         ) : value ? (
           <div className="space-y-8">
@@ -106,11 +112,11 @@ export function HeadsetPage({ headset }: { headset: Headset }) {
 
 /** The headset over a soft light, without which black on black disappears. */
 function Render({ headset }: { headset: Headset }) {
-  const image = useReading(() => api.modelRender(headset.model), true, [
-    headset.model,
-  ])
+  const { bluetooth, model } = headset
+  const image = useReading(() => api.modelRender(model), !bluetooth, [model])
   return (
     <div className="flex min-h-72 items-center justify-center bg-radial from-foreground/20 to-transparent to-70%">
+      {bluetooth && <OpenEarRender name={headset.name} />}
       {image.value && (
         <img
           src={image.value}

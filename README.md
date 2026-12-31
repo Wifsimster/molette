@@ -44,19 +44,21 @@ Mode Windows, Android ou Mac, touche Windows bloquée, rôle du bouton rotatif, 
 
 ### Régler votre casque
 
-Volume, micro, retour de votre voix, batterie et extinction automatique du PRO X 2 LIGHTSPEED.
+Volume, micro, retour de votre voix, batterie et extinction automatique du PRO X 2 LIGHTSPEED. Pour les casques Shokz en Bluetooth, comme l'OpenRun Pro 2 : volume, micro et batterie.
 
 <img src="apps/molette/docs/headset.png" width="720" alt="Réglages du casque PRO X 2 LIGHTSPEED">
 
+<img src="apps/molette/docs/bluetooth-headset.png" width="720" alt="Réglages du casque Shokz OpenRun Pro 2 en Bluetooth">
+
 ### Vérifier votre micro avant de parler
 
-Niveau, coupure et essai en direct du Blue Yeti, sans rien enregistrer. Un clic suffit pour que toutes vos applications l'utilisent, appels compris.
+Niveau, coupure et essai en direct du Blue Yeti ou d'un DJI Mic en Bluetooth, sans rien enregistrer. Un clic suffit pour que toutes vos applications l'utilisent, appels compris.
 
 <img src="apps/molette/docs/microphone.png" width="720" alt="Réglages du micro Yeti, l'essai en cours">
 
 ### Recharger avant la panne
 
-Un message s'affiche au premier plan quand la souris, le clavier ou le casque est à recharger, même si Molette est fermée. Un autre vous dit quand la souris ou le casque, encore branché, est chargé à 100 %. Les messages restent à l'écran jusqu'à ce que vous les fermiez. Vous choisissez le seuil, les appareils concernés et le rappel quotidien.
+Un message s'affiche au premier plan quand la souris, le clavier, le casque ou le micro sans fil est à recharger, même si Molette est fermée. Un autre vous dit quand la souris ou le casque, encore branché, est chargé à 100 %. Les messages restent à l'écran jusqu'à ce que vous les fermiez. Vous choisissez le seuil, les appareils concernés et le rappel quotidien.
 
 <img src="apps/molette/docs/battery-alert.png" width="380" alt="Alertes : il reste 15 %, à recharger ; chargé à 100 %, à débrancher">
 

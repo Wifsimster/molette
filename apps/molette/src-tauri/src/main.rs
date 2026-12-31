@@ -2,13 +2,14 @@
 //!
 //! The agent keeps owning the hardware and the input hook. This process only
 //! speaks its IPC, edits the shared `config.toml`, and drives webcams,
-//! Lightspeed headsets and an AULA keyboard, which the agent leaves alone.
+//! headsets, microphones and an AULA keyboard, which the agent leaves alone.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agent;
 mod alerts;
 mod assets;
 mod audio;
+mod bluetooth;
 mod camera;
 mod commands;
 mod error;

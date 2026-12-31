@@ -27,7 +27,9 @@ use windows::Win32::System::Com::{
 use windows::core::{GUID, HRESULT, HSTRING, PCWSTR};
 use windows_core::{IUnknown, IUnknown_Vtbl, interface};
 
+use crate::bluetooth::{self, Bluetooth, Kind};
 use crate::error::AppError;
+use crate::headset::HeadsetBattery;
 
 type Result<T> = std::result::Result<T, AppError>;
 
@@ -61,11 +63,27 @@ pub struct EndpointView {
     pub default: bool,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, Serialize)]
 pub struct MicrophoneView {
-    /// The device's name: Windows has no steadier handle on both directions.
+    /// The name of a USB one: Windows has no steadier handle on both directions.
     pub id: String,
     pub name: String,
+    pub bluetooth: bool,
+    /// A paired microphone stays listed once it left.
+    pub online: bool,
+    pub battery: Option<HeadsetBattery>,
+}
+
+impl From<Bluetooth> for MicrophoneView {
+    fn from(device: Bluetooth) -> Self {
+        Self {
+            id: device.id,
+            name: device.name,
+            bluetooth: true,
+            online: device.online,
+            battery: device.battery,
+        }
+    }
 }
 
 impl From<windows::core::Error> for AppError {
@@ -76,7 +94,8 @@ impl From<windows::core::Error> for AppError {
 
 // ── Commands ─────────────────────────────────────────────────────────────
 
-/// The Yeti microphones, which are not part of another device.
+/// The Yeti microphones, which are not part of another device, and those on
+/// Bluetooth.
 pub fn microphones() -> Result<Vec<MicrophoneView>> {
     let audio = Audio::open()?;
     Ok(audio
@@ -87,7 +106,15 @@ pub fn microphones() -> Result<Vec<MicrophoneView>> {
         .map(|name| MicrophoneView {
             id: name.clone(),
             name,
+            bluetooth: false,
+            online: true,
+            battery: None,
         })
+        .chain(
+            bluetooth::list(Kind::Microphone)
+                .into_iter()
+                .map(MicrophoneView::from),
+        )
         .collect())
 }
 
@@ -97,10 +124,21 @@ pub fn endpoints(name: &str) -> Result<Vec<EndpointView>> {
     let mut found = Vec::new();
     for (direction, flow) in [(eRender, Flow::Output), (eCapture, Flow::Input)] {
         let default = audio.default_id(direction);
-        for device in audio.endpoints(direction)? {
-            if adapter_name(&device).is_ok_and(|adapter| adapter == name) {
-                found.push(view(&device, flow, default.as_deref())?);
-            }
+        let mut sides: Vec<_> = audio
+            .endpoints(direction)?
+            .into_iter()
+            .filter_map(|device| Some((adapter_name(&device).ok()?, device)))
+            .filter(|(adapter, _)| bluetooth::plain_name(adapter) == name)
+            .collect();
+        // A Bluetooth headset plays through either side: keep the one in stereo.
+        if sides
+            .iter()
+            .any(|(side, _)| !bluetooth::is_hands_free(side))
+        {
+            sides.retain(|(side, _)| !bluetooth::is_hands_free(side));
+        }
+        for (_, device) in sides {
+            found.push(view(&device, flow, default.as_deref())?);
         }
     }
     Ok(found)
@@ -356,7 +394,12 @@ mod tests {
     #[expect(clippy::print_stdout, reason = "a diagnostic")]
     fn probe() {
         println!("{:?}", microphones().expect("Core Audio"));
-        for name in ["PRO X 2 LIGHTSPEED", "Yeti Classic"] {
+        for name in [
+            "PRO X 2 LIGHTSPEED",
+            "Yeti Classic",
+            "OpenRun Pro 2 by Shokz",
+            "DJI Mic Mini 2",
+        ] {
             for endpoint in endpoints(name).expect("Core Audio") {
                 println!("{name}: {endpoint:?}");
                 if endpoint.flow == Flow::Input {
