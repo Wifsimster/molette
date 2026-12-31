@@ -1,7 +1,8 @@
 # Molette
 
 A small, dark, French-language settings app for Logitech mice, headsets,
-microphones and webcams, and the AULA F75 keyboard. The interface is React and
+microphones and webcams, the AULA F75 keyboard, and Shokz headsets and DJI
+microphones on Bluetooth. The interface is React and
 [shadcn/ui](https://ui.shadcn.com) in a [Tauri](https://tauri.app) window. A
 background service, `molette-agent`, owns the mouse and the input hook; its
 engine lives in [`crates/`](../../crates).
@@ -13,6 +14,7 @@ engine lives in [`crates/`](../../crates).
 | Logitech mice | agent, over IPC | buttons, gestures, per-app bindings, shortcuts, DPI, wheel, SmartShift, Easy-Switch |
 | PRO X 2 LIGHTSPEED | direct HID (`headset.rs`) | battery, sidetone, auto power-off |
 | The same headset, Yeti microphones | Windows Core Audio (`audio.rs`) | volume, mute, default device, live level |
+| Shokz headsets, DJI Mic (Bluetooth) | Windows device tree (`bluetooth.rs`) and Core Audio | battery, volume, mute, default device, live level |
 | AULA F75 (2.4 GHz receiver) | direct HID (`keyboard.rs`) | battery, Windows/Android/Mac mode, Windows key lock, knob, response time, backlight, sleep |
 | Logitech webcams | UVC (`molette-camera`) | lens and image controls, preview |
 
@@ -21,6 +23,7 @@ engine lives in [`crates/`](../../crates).
 | Path | Content |
 |---|---|
 | `~/.config/molette/config.toml` | every setting |
+| `~/.local/share/molette/assets/<name>.png` | the picture of a device outside Logitech's catalogue, such as `dji_mic_mini_2.png` |
 | WebView2 local storage | the order of the devices in the sidebar |
 | `~/.local/share/molette/assets` | device images; nothing is downloaded, the Yeti's is copied from G HUB |
 

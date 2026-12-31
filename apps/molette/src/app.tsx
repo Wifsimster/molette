@@ -94,7 +94,7 @@ export function App() {
     ...audio.map((h) => ({
       id: h.id,
       slot: h.model,
-      name: h.name.replace(/ LIGHTSPEED$/, ""),
+      name: h.name.replace(/ (LIGHTSPEED|by Shokz)$/, ""),
       icon: Headphones,
       charge: h.battery && { ...h.battery, fill: h.battery.percentage },
     })),
@@ -103,7 +103,7 @@ export function App() {
       slot: m.id,
       name: m.name,
       icon: Mic,
-      charge: null,
+      charge: m.battery && { ...m.battery, fill: m.battery.percentage },
     })),
     ...webcams.map((c) => ({
       id: c.id,
@@ -173,6 +173,9 @@ export function App() {
                   .map(({ key, name }) => ({ id: key, name })),
                 ...typing.map(({ name }) => ({ id: name, name })),
                 ...audio.map(({ model, name }) => ({ id: model, name })),
+                ...recording
+                  .filter((m) => m.bluetooth)
+                  .map(({ id, name }) => ({ id, name })),
               ]}
             />
           )}

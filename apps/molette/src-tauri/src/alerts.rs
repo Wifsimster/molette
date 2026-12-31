@@ -4,7 +4,7 @@
 //! would hide its notifications while "Do not disturb" is on.
 //!
 //! Each background run reads every battery once: the agent's devices, the
-//! headsets and the keyboard. What was already announced is kept in a file,
+//! headsets, the microphones and the keyboard. What was already announced is kept in a file,
 //! because no process lives from one run to the next.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -27,7 +27,7 @@ use tracing::{info, warn};
 
 use crate::agent::AgentLink;
 use crate::view::live_devices;
-use crate::{headset, keyboard, view};
+use crate::{audio, headset, keyboard, view};
 
 /// How far a battery must move away from what was announced, so that a reading
 /// wobbling around it is not announced twice.
@@ -285,6 +285,7 @@ async fn readings(app: &AppHandle, config: &Config) -> Vec<Reading> {
         .unwrap_or_default();
     let others = tauri::async_runtime::spawn_blocking(|| {
         let mut others = of_headsets();
+        others.extend(of_microphones());
         others.extend(of_keyboards());
         others
     });
@@ -346,7 +347,25 @@ fn of_headsets() -> Vec<Reading> {
             let battery = headset.battery?;
             Some(Reading {
                 id: headset.model,
-                name: headset.name.into(),
+                name: headset.name,
+                charge: Charge::Percent(battery.percentage),
+                charging: battery.charging || battery.full,
+                full: battery.full || (battery.charging && battery.percentage == 100),
+            })
+        })
+        .collect()
+}
+
+fn of_microphones() -> Vec<Reading> {
+    audio::microphones()
+        .inspect_err(|error| warn!(?error, "could not list the microphones"))
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|microphone| {
+            let battery = microphone.battery?;
+            Some(Reading {
+                id: microphone.id,
+                name: microphone.name,
                 charge: Charge::Percent(battery.percentage),
                 charging: battery.charging || battery.full,
                 full: battery.full || (battery.charging && battery.percentage == 100),

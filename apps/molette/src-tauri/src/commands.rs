@@ -692,8 +692,8 @@ pub async fn list_microphones() -> Result<Vec<MicrophoneView>> {
 }
 
 #[tauri::command]
-pub async fn microphone_render(name: String) -> Result<Option<String>> {
-    blocking(move || assets::microphone(&name)).await
+pub async fn named_render(name: String) -> Result<Option<String>> {
+    blocking(move || assets::named(&name)).await
 }
 
 /// The output and the input of the device with this name.

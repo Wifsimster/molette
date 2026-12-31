@@ -1,4 +1,5 @@
-//! Lightspeed headsets, which the agent does not drive.
+//! Headsets, which the agent does not drive. Those on Bluetooth come from
+//! `bluetooth.rs`; the rest of this file is about Lightspeed.
 //!
 //! The PRO X 2 receiver does not speak HID++. It exchanges 64-byte frames on
 //! report `0x51` of a vendor collection:
@@ -19,6 +20,7 @@ use std::time::{Duration, Instant};
 use hidapi::{HidApi, HidDevice, HidError};
 use serde::Serialize;
 
+use crate::bluetooth::{self, Bluetooth, Kind};
 use crate::error::AppError;
 
 type Result<T> = std::result::Result<T, AppError>;
@@ -55,11 +57,14 @@ static BUS: Mutex<()> = Mutex::new(());
 #[serde(rename_all = "camelCase")]
 pub struct HeadsetView {
     pub id: String,
-    pub name: &'static str,
+    pub name: String,
     /// The model's id in the image cache.
     pub model: String,
     /// `None` while the headset is switched off.
     pub battery: Option<HeadsetBattery>,
+    pub bluetooth: bool,
+    /// Whether it is switched on, and connected.
+    pub online: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -92,6 +97,33 @@ fn protocol(message: &str) -> AppError {
 // ── Commands ─────────────────────────────────────────────────────────────
 
 pub fn list() -> Result<Vec<HeadsetView>> {
+    let paired = bluetooth::list(Kind::Headset);
+    let mut headsets = match lightspeed() {
+        // One family that cannot be read does not hide the other.
+        Err(error) if !paired.is_empty() => {
+            tracing::warn!(?error, "could not list the Lightspeed headsets");
+            Vec::new()
+        }
+        listed => listed?,
+    };
+    headsets.extend(paired.into_iter().map(HeadsetView::from));
+    Ok(headsets)
+}
+
+impl From<Bluetooth> for HeadsetView {
+    fn from(device: Bluetooth) -> Self {
+        Self {
+            model: device.id.clone(),
+            id: device.id,
+            name: device.name,
+            bluetooth: true,
+            online: device.online,
+            battery: device.battery,
+        }
+    }
+}
+
+fn lightspeed() -> Result<Vec<HeadsetView>> {
     let _bus = BUS.lock().unwrap_or_else(PoisonError::into_inner);
     let api = HidApi::new()?;
     Ok(api
@@ -107,7 +139,9 @@ pub fn list() -> Result<Vec<HeadsetView>> {
                 .ok();
             Some(HeadsetView {
                 id: info.path().to_string_lossy().into_owned(),
-                name,
+                name: (*name).to_owned(),
+                bluetooth: false,
+                online: battery.is_some(),
                 model: format!("{model:04x}"),
                 battery,
             })
@@ -116,6 +150,12 @@ pub fn list() -> Result<Vec<HeadsetView>> {
 }
 
 pub fn settings(id: &str) -> Result<HeadsetSettings> {
+    if bluetooth::owns(id) {
+        return Ok(HeadsetSettings {
+            sidetone: None,
+            sleep_minutes: None,
+        });
+    }
     with_receiver(id, |receiver| {
         Ok(HeadsetSettings {
             sidetone: optional(receiver.sidetone())?.map(|sidetone| sidetone.level),
@@ -144,6 +184,12 @@ pub fn set_sleep(id: &str, minutes: u8) -> Result<()> {
 }
 
 fn with_receiver<T>(id: &str, work: impl FnOnce(&Receiver<'_>) -> Result<T>) -> Result<T> {
+    if bluetooth::owns(id) {
+        return Err(AppError::new(
+            "unsupported",
+            "a Bluetooth headset does not offer this setting",
+        ));
+    }
     let _bus = BUS.lock().unwrap_or_else(PoisonError::into_inner);
     let api = HidApi::new()?;
     let known = api

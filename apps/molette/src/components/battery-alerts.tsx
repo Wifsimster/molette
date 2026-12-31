@@ -62,7 +62,7 @@ export function BatteryAlerts({
       )}
       <SwitchRow
         label="Me prévenir quand un appareil est chargé à 100 %"
-        help="Une seule alerte par charge, tant que l’appareil est branché. Le clavier AULA F75 ne donne pas son niveau pendant la charge : il n’est pas concerné."
+        help="Une seule alerte par charge, tant que l’appareil est branché. Le clavier AULA F75 et les appareils Bluetooth ne signalent pas la fin de leur charge : ils ne sont pas concernés."
         checked={full}
         onChange={(fullBatteryNotifications) =>
           save({ fullBatteryNotifications })

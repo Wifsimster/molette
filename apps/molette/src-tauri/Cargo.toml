@@ -31,7 +31,9 @@ tokio = { version = "1", features = ["sync", "time", "rt"] }
 tracing = "0.1"
 # The version molette-camera uses.
 windows = { version = "0.61", features = [
+    "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Devices_FunctionDiscovery",
+    "Win32_Devices_Properties",
     "Win32_Graphics_Dwm",
     "Win32_Media_Audio_Endpoints",
     "Win32_Media_KernelStreaming",
@@ -44,7 +46,7 @@ windows = { version = "0.61", features = [
 windows-core = "0.61"
 
 [lints.rust]
-# Not `forbid`, so that `audio.rs` can opt in.
+# Not `forbid`, so that `audio.rs` and `bluetooth.rs` can opt in.
 unsafe_code = "deny"
 
 [lints.clippy]

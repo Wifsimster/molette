@@ -167,8 +167,16 @@ export interface Headset {
   name: string
   /** Its id in the image cache. */
   model: string
-  /** Null while the headset is switched off. */
-  battery: { percentage: number; charging: boolean } | null
+  battery: HeadsetBattery | null
+  bluetooth: boolean
+  /** Whether it is switched on, and connected. */
+  online: boolean
+}
+
+/** Over Bluetooth, `charging` is always false: the device does not tell. */
+export interface HeadsetBattery {
+  percentage: number
+  charging: boolean
 }
 
 /** A setting the model lacks is null. */
@@ -180,6 +188,10 @@ export interface HeadsetSettings {
 export interface Microphone {
   id: string
   name: string
+  bluetooth: boolean
+  /** A paired microphone stays listed once it left. */
+  online: boolean
+  battery: HeadsetBattery | null
 }
 
 /** The sound going to a device, or coming from it. */

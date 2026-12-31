@@ -2,13 +2,14 @@
 //!
 //! The agent keeps owning the hardware and the input hook. This process only
 //! speaks its IPC, edits the shared `config.toml`, and drives webcams,
-//! Lightspeed headsets and an AULA keyboard, which the agent leaves alone.
+//! headsets, microphones and an AULA keyboard, which the agent leaves alone.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agent;
 mod alerts;
 mod assets;
 mod audio;
+mod bluetooth;
 mod camera;
 mod commands;
 mod error;
@@ -84,7 +85,7 @@ fn main() {
             commands::set_headset_sidetone,
             commands::set_headset_sleep,
             commands::list_microphones,
-            commands::microphone_render,
+            commands::named_render,
             commands::read_audio,
             commands::set_audio_volume,
             commands::set_audio_muted,

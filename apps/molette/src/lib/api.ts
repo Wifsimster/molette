@@ -98,8 +98,9 @@ export const api = {
     invoke<void>("set_headset_sleep", { id, minutes }),
 
   microphones: () => invoke<Microphone[]>("list_microphones"),
-  microphoneRender: (name: string) =>
-    invoke<string | null>("microphone_render", { name }),
+  /** For devices without a catalogue model id. */
+  namedRender: (name: string) =>
+    invoke<string | null>("named_render", { name }),
   readAudio: (name: string) => invoke<AudioEndpoint[]>("read_audio", { name }),
   setVolume: (id: string, percent: number) =>
     invoke<void>("set_audio_volume", { id, percent }),
