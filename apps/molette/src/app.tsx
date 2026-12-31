@@ -3,6 +3,7 @@ import {
   Keyboard,
   Mic,
   Mouse,
+  Presentation,
   Settings2,
   Video,
 } from "lucide-react"
@@ -14,6 +15,7 @@ import { HeadsetPage } from "@/components/headset-page"
 import { KeyboardPage } from "@/components/keyboard-page"
 import { Logo } from "@/components/logo"
 import { MicrophonePage } from "@/components/microphone-page"
+import { PresenterPage } from "@/components/presenter-page"
 import { SettingsPage } from "@/components/settings-page"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -42,6 +44,8 @@ export function App() {
   const headsets = useReading(api.headsets, true, [])
   const microphones = useReading(api.microphones, true, [])
   const keyboards = useReading(api.keyboards, true, [])
+  // Its settings live in the config, which `state` follows.
+  const presenters = useReading(api.presenters, true, [state])
   const [chosen, setChosen] = useState<string | null>(null)
   const [order, setOrder] = useState(loadOrder)
   const [dragging, setDragging] = useState(false)
@@ -49,6 +53,7 @@ export function App() {
   const { reload: rescanCameras } = cameras
   const { reload: rescanHeadsets } = headsets
   const { reload: rescanMicrophones } = microphones
+  const { reload: rescanPresenters } = presenters
   const { reload: rescanKeyboards } = keyboards
   useEffect(() => {
     const rescan = () => {
@@ -56,6 +61,7 @@ export function App() {
       rescanHeadsets()
       rescanMicrophones()
       rescanKeyboards()
+      rescanPresenters()
     }
     window.addEventListener("focus", rescan)
     const timer = setInterval(() => {
@@ -65,7 +71,13 @@ export function App() {
       window.removeEventListener("focus", rescan)
       clearInterval(timer)
     }
-  }, [rescanCameras, rescanHeadsets, rescanMicrophones, rescanKeyboards])
+  }, [
+    rescanCameras,
+    rescanHeadsets,
+    rescanMicrophones,
+    rescanKeyboards,
+    rescanPresenters,
+  ])
 
   if (!state) return null
 
@@ -74,6 +86,7 @@ export function App() {
   const audio = headsets.value ?? []
   const recording = microphones.value ?? []
   const typing = keyboards.value ?? []
+  const remotes = presenters.value ?? []
   const listed: NavDevice[] = [
     ...devices.map((d) => ({
       id: d.key,
@@ -105,6 +118,13 @@ export function App() {
       icon: Mic,
       charge: m.battery && { ...m.battery, fill: m.battery.percentage },
     })),
+    ...remotes.map((r) => ({
+      id: r.id,
+      slot: r.id,
+      name: r.name,
+      icon: Presentation,
+      charge: null,
+    })),
     ...webcams.map((c) => ({
       id: c.id,
       slot: c.name,
@@ -123,6 +143,7 @@ export function App() {
   const keyboard = typing.find((k) => k.id === page)
   const headset = audio.find((h) => h.id === page)
   const microphone = recording.find((m) => m.id === page)
+  const presenter = remotes.find((r) => r.id === page)
   const camera = webcams.find((c) => c.id === page)
 
   return (
@@ -191,6 +212,14 @@ export function App() {
           {headset && <HeadsetPage key={headset.id} headset={headset} />}
           {microphone && (
             <MicrophonePage key={microphone.id} microphone={microphone} />
+          )}
+          {presenter && (
+            <PresenterPage
+              key={presenter.id}
+              presenter={presenter}
+              catalog={catalog.value ?? []}
+              apps={state.recentApps}
+            />
           )}
           {camera && <CameraPage key={camera.id} camera={camera} />}
           {!page && <Empty scanning={state.scanning} />}

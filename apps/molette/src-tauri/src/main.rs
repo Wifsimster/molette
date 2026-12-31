@@ -18,6 +18,7 @@ mod headset;
 mod import;
 mod keyboard;
 mod mcp;
+mod presenter;
 mod recorder;
 mod update;
 mod view;
@@ -92,6 +93,9 @@ fn main() {
             commands::set_audio_default,
             commands::watch_microphone,
             commands::unwatch_microphone,
+            commands::list_presenters,
+            commands::set_presenter_button,
+            commands::set_presenter_app,
             commands::list_keyboards,
             commands::read_keyboard,
             commands::update_keyboard,

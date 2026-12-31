@@ -185,6 +185,25 @@ export interface HeadsetSettings {
   sleepMinutes: number | null
 }
 
+export type PresenterButton = 
+  | "screen"
+  | "up"
+  | "down"
+  | "volume_up"
+  | "volume_down"
+
+/** A presentation remote, whose receiver types like a keyboard. */
+export interface Presenter {
+  id: string
+  name: string
+  /** Whether the receiver is plugged in. */
+  online: boolean
+  /** An action is null while the button keeps its own key. */
+  buttons: { id: PresenterButton; action: ActionRef | null }[]
+  /** The applications the front buttons are rebound in. */
+  apps: string[]
+}
+
 export interface Microphone {
   id: string
   name: string

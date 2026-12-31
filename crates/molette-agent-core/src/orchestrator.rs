@@ -16,11 +16,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
 use molette_core::app::ForegroundApp;
 use molette_core::binding::{
-    ActionRingIcon, Binding, ButtonId, GamingButtons, GamingLayout, GridKey, KeypadPage,
+    Action, ActionRingIcon, Binding, ButtonId, GamingButtons, GamingLayout, GridKey, KeypadPage,
 };
 use molette_core::bindings::{bindings_on_page, button_bindings_for, oshook_gestures_for};
 use molette_core::config::{
-    AppSettings, Config, ConfigRevision, LightSettings, MouseProfileTarget, canonical_device_key,
+    AppSettings, Config, ConfigRevision, KeyTrigger, LightSettings, MouseProfileTarget,
+    canonical_device_key,
 };
 use molette_core::device::{
     Capabilities, ChangedOnLight, DeviceInventory, DeviceKind, LightCapabilities, LightState,
@@ -129,8 +130,9 @@ pub struct SharedHandles {
     /// rebuild publishes both atomically (see [`HookMaps`]). Also read by the
     /// gesture watcher for thumb-wheel input and DPI-button actions/gestures.
     pub hook_maps: SharedHookMaps,
-    /// Function-key remapper bindings (keycode+modifiers → action). Not
-    /// per-app-profile in M1 (spec non-goal), so a single shared map.
+    /// Key remapper bindings (keycode+modifiers → action): the function keys,
+    /// which are not per-app-profile in M1 (spec non-goal), and the
+    /// presentation remote's keys while they apply.
     pub keyboard_bindings: crate::runtime::hook::SharedKeyboardBindings,
     /// Live smooth-scroll and vertical sensitivity settings read without
     /// taking the orchestrator/config lock.
@@ -556,6 +558,10 @@ impl SharedHandles {
 }
 
 /// Owns the config + device selection and keeps [`SharedHandles`] in sync.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts, each reported by its own source"
+)]
 pub struct Orchestrator {
     config: Config,
     devices: Vec<AgentDevice>,
@@ -609,6 +615,8 @@ pub struct Orchestrator {
     /// Last successful aggregate camera-use sample. `None` means the macOS
     /// watcher has not produced its first usable observation yet.
     camera_active: Option<bool>,
+    /// Whether the presentation remote's receiver is plugged in.
+    presenter_connected: bool,
     /// Transient manual power choices for camera-linked lights. A camera-use
     /// transition clears them; they are never written to the config.
     manual_light_overrides: BTreeMap<String, bool>,
@@ -763,6 +771,7 @@ impl Orchestrator {
             disabled_keys_recovery: BTreeMap::new(),
             settings_epochs: Vec::new(),
             camera_active: None,
+            presenter_connected: false,
             manual_light_overrides: BTreeMap::new(),
             light_states: BTreeMap::new(),
             lights_changed_on_light: BTreeMap::new(),
@@ -1101,13 +1110,13 @@ impl Orchestrator {
         self.publish_capture_plans();
         self.rebuild_dpi_cycles(self.current_key());
         self.publish_pointer_speeds(self.current_key());
-        // Keyboard F-key bindings are global (not per-device), so they key off
-        // the top-level config map rather than the selected device. Published
+        // Keyboard bindings are global (not per-device), so they key off the
+        // top-level config maps rather than the selected device. Published
         // here so `reload_config` (GUI commit) takes effect live, not only on
         // agent restart.
         write_value(
             &self.shared.keyboard_bindings,
-            self.config.keyboard.bindings.clone(),
+            self.key_bindings(),
             "keyboard_bindings",
         );
         publish_arc_if_changed(
@@ -1119,6 +1128,23 @@ impl Orchestrator {
         self.publish_lights();
         publish_arc_if_changed(&self.key_display_specs_tx, self.key_display_specs_for());
         self.publish_flow();
+    }
+
+    /// What the OS hook rebinds on keyboards right now: the function keys, and
+    /// the presentation remote's keys that apply while its receiver is plugged
+    /// in.
+    fn key_bindings(&self) -> BTreeMap<KeyTrigger, Action> {
+        let mut bindings = self.config.keyboard.bindings.clone();
+        if self.presenter_connected {
+            bindings.extend(self.config.presenter_keys(self.current_app.as_deref()));
+        }
+        bindings
+    }
+
+    /// The presentation remote's receiver was plugged in or removed.
+    pub fn set_presenter_connected(&mut self, connected: bool) {
+        self.presenter_connected = connected;
+        self.publish_device_runtime();
     }
 
     /// What each online, enabled keypad's LCD keys should show: the glyph of

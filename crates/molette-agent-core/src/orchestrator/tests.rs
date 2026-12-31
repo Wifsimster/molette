@@ -41,6 +41,7 @@ mod light_reload;
 mod lock_keys;
 mod os_layout;
 mod pointer_speed;
+mod presenter;
 mod publication;
 mod reapply;
 

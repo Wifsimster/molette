@@ -16,8 +16,8 @@ use windows_sys::Win32::System::Threading::{
 };
 use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_F1, VK_LWIN, VK_MENU, VK_RWIN,
-    VK_SHIFT,
+    GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F1, VK_LWIN, VK_MENU,
+    VK_RWIN, VK_SHIFT, VK_TAB, VK_UP,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetCursorPos, GetForegroundWindow, GetMessageW,
@@ -29,9 +29,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WM_XBUTTONDOWN, WM_XBUTTONUP, XBUTTON1, XBUTTON2,
 };
 
-use molette_core::config::FunctionKey;
+use molette_core::config::{FunctionKey, PresenterButton};
 
 use super::cursor::{MonitorDpi, PhysicalCursorPosition};
+use super::presenter;
 use super::scroll_direction::ScrollDirection;
 use super::worker::{WorkerEvent, WorkerPhase, WorkerStatus};
 use crate::{
@@ -533,7 +534,10 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
     let Some(data) = (unsafe { key_hook_data(lparam) }) else {
         return call_next(code, wparam, lparam);
     };
-    let Some(event) = translate_key(wparam, data, current_modifiers()) else {
+    let modifiers = current_modifiers();
+    let Some(event) = translate_key(wparam, data, modifiers)
+        .or_else(|| translate_presenter_volume(wparam, data, modifiers))
+    else {
         return call_next(code, wparam, lparam);
     };
 
@@ -569,12 +573,8 @@ unsafe fn key_hook_data(lparam: LPARAM) -> Option<KBDLLHOOKSTRUCT> {
 
 /// Translate a `WH_KEYBOARD_LL` message into a [`KeyEvent`]. Returns `None`
 /// for injected input (our own `SendInput` synthesis must not re-enter the
-/// remapper) and for keys outside the remapper's Esc/F1–F19 vocabulary, which
-/// pass through without ever reaching the callback.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "WPARAM is pointer-sized by ABI but carries a 32-bit message id"
-)]
+/// remapper) and for keys outside the remapper's vocabulary, which pass through
+/// without ever reaching the callback.
 fn translate_key(
     wparam: WPARAM,
     data: KBDLLHOOKSTRUCT,
@@ -583,31 +583,60 @@ fn translate_key(
     if data.flags & LLKHF_INJECTED != 0 {
         return None;
     }
-    // Alt-held keys arrive as WM_SYSKEYDOWN/-UP, so `alt+fN` triggers still
-    // reach the remapper.
-    let pressed = match wparam as u32 {
-        WM_KEYDOWN | WM_SYSKEYDOWN => true,
-        WM_KEYUP | WM_SYSKEYUP => false,
-        _ => return None,
-    };
     Some(KeyEvent {
         keycode: mac_keycode(data.vkCode)?,
+        pressed: key_edge(wparam)?,
+        modifiers,
+    })
+}
+
+/// Translate a volume key into a [`KeyEvent`] if the presentation remote sent
+/// it. Windows itself injects the volume keys of every device, so what sets
+/// ours apart is the mark they carry: a remote's button bound to a volume
+/// action would otherwise trigger itself.
+fn translate_presenter_volume(
+    wparam: WPARAM,
+    data: KBDLLHOOKSTRUCT,
+    modifiers: KeyModifiers,
+) -> Option<KeyEvent> {
+    if data.dwExtraInfo == molette_inject::SYNTHETIC_KEY_EXTRA_INFO {
+        return None;
+    }
+    let pressed = key_edge(wparam)?;
+    let button = presenter::volume_button(u16::try_from(data.vkCode).ok()?, pressed)?;
+    Some(KeyEvent {
+        keycode: button.keycode(),
         pressed,
         modifiers,
     })
 }
 
+/// Whether the message is a press. Alt-held keys arrive as
+/// WM_SYSKEYDOWN/-UP, so `alt+fN` triggers still reach the remapper.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "WPARAM is pointer-sized by ABI but carries a 32-bit message id"
+)]
+const fn key_edge(wparam: WPARAM) -> Option<bool> {
+    match wparam as u32 {
+        WM_KEYDOWN | WM_SYSKEYDOWN => Some(true),
+        WM_KEYUP | WM_SYSKEYUP => Some(false),
+        _ => None,
+    }
+}
+
 /// Map a Windows virtual-key code to the macOS keycode [`KeyEvent`] carries
-/// on every platform — [`FunctionKey`]'s — or `None` for keys outside the
-/// Esc/F1–F19 set. Windows numbers `VK_F1`.. consecutively.
+/// on every platform — [`FunctionKey`]'s or [`PresenterButton`]'s — or `None`
+/// for any other key. Windows numbers `VK_F1`.. consecutively.
 fn mac_keycode(vk: u32) -> Option<u16> {
     let vk = u16::try_from(vk).ok()?;
-    let key = if vk == VK_ESCAPE {
-        FunctionKey::Esc
-    } else {
-        FunctionKey::nth_f(vk.checked_sub(VK_F1)?.checked_add(1)?)?
-    };
-    Some(key.keycode())
+    Some(match vk {
+        VK_ESCAPE => FunctionKey::Esc.keycode(),
+        VK_TAB => PresenterButton::Screen.keycode(),
+        VK_UP => PresenterButton::Up.keycode(),
+        VK_DOWN => PresenterButton::Down.keycode(),
+        _ => FunctionKey::nth_f(vk.checked_sub(VK_F1)?.checked_add(1)?)?.keycode(),
+    })
 }
 
 /// Snapshot the modifier state via `GetAsyncKeyState` — `WH_KEYBOARD_LL`
@@ -714,6 +743,17 @@ mod tests {
     }
 
     #[test]
+    fn virtual_keys_map_onto_the_presenter_buttons() {
+        for (vk, button) in [
+            (VK_TAB, PresenterButton::Screen),
+            (VK_UP, PresenterButton::Up),
+            (VK_DOWN, PresenterButton::Down),
+        ] {
+            assert_eq!(mac_keycode(u32::from(vk)), Some(button.keycode()));
+        }
+    }
+
+    #[test]
     fn translate_key_maps_press_and_release() {
         let mods = KeyModifiers::default();
         // VK_F18 = VK_F1 + 17.
@@ -762,7 +802,7 @@ mod tests {
         assert!(translate_key(WM_KEYDOWN as WPARAM, data, KeyModifiers::default()).is_none());
     }
 
-    /// Ordinary typing keys are outside the Esc/F1–F19 vocabulary and must
+    /// Ordinary typing keys are outside the remapper's vocabulary and must
     /// never reach the callback — their raw VK codes would otherwise collide
     /// with the macOS keycode space (e.g. VK 0x41 'A' vs kVK 0x41 keypad-.).
     #[test]

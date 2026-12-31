@@ -42,6 +42,12 @@ Mode Windows, Android ou Mac, touche Windows bloquée, rôle du bouton rotatif, 
 
 <img src="apps/molette/docs/keyboard.png" width="720" alt="Clavier AULA F75 dessiné à l'écran, la touche G enfoncée">
 
+### Réattribuer les boutons de votre télécommande de présentation
+
+Donnez un autre rôle aux boutons ▭, ∧, ∨ et volume de la Norwii N76. Les deux boutons de volume changent dans toutes les applications, sans toucher à ceux du clavier. Les trois autres changent dans les applications que vous choisissez, comme PowerPoint : la télécommande y envoie les mêmes touches qu'un clavier, donc Tab et les flèches haut et bas du clavier y changent aussi.
+
+<img src="apps/molette/docs/presenter.png" width="720" alt="Réglages de la télécommande Norwii N76 : action de chaque bouton et applications concernées">
+
 ### Régler votre casque
 
 Volume, micro, retour de votre voix, batterie et extinction automatique du PRO X 2 LIGHTSPEED. Pour les casques Shokz en Bluetooth, comme l'OpenRun Pro 2 : volume, micro et batterie.
@@ -91,6 +97,7 @@ L'installation se fait pour votre session, sans mot de passe administrateur. Win
 Essayé sur Windows 11 avec une MX Master 3S, un AULA F75, un PRO X 2 LIGHTSPEED, un Yeti Classic et une StreamCam. Les autres souris et webcams Logitech récentes devraient fonctionner, sans garantie.
 
 - L'AULA F75 se règle par son récepteur 2,4 GHz, pas encore en Bluetooth ni par câble. Ses touches ne sont pas réattribuables.
+- Pour la Norwii N76, les appuis longs et le laser ne sont pas réattribuables.
 - L'égaliseur du casque n'est pas proposé : le casque accepte la commande, mais ne l'applique pas.
 - Molette ne télécharge pas d'images d'appareils. Il affiche celles déjà présentes sur votre PC, comme celle du Yeti installée par Logitech G HUB ; sinon, les réglages restent accessibles sans l'illustration.
 

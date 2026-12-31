@@ -1,4 +1,11 @@
-import { AppWindow, ArrowLeft, Keyboard, RotateCcw, Type } from "lucide-react"
+import {
+  AppWindow,
+  ArrowLeft,
+  ChevronDown,
+  Keyboard,
+  RotateCcw,
+  Type,
+} from "lucide-react"
 import {
   useEffect,
   useId,
@@ -35,6 +42,7 @@ import { attempt } from "@/hooks"
 import { api } from "@/lib/api"
 import { recordShortcut, shortcutAction, type Chord } from "@/lib/shortcut"
 import type { ActionRef, ActionValue, AppRef, CatalogEntry } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 type View = "list" | "shortcut" | "text"
 
@@ -158,6 +166,31 @@ export function ActionPicker({
         )}
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** The button that shows the current action and opens the picker. */
+export function PickerTrigger({
+  label,
+  muted,
+  ...props
+}: React.ComponentProps<typeof Button> & { label: string; muted?: boolean }) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className={cn("min-w-0 shrink", muted && "text-muted-foreground")}
+      {...props}
+    >
+      {/* A new key replays the entrance, which confirms the change. */}
+      <span
+        key={label}
+        className="animate-in truncate duration-200 fade-in-0 slide-in-from-bottom-1"
+      >
+        {label}
+      </span>
+      <ChevronDown className="opacity-50 transition-transform group-aria-expanded/button:rotate-180" />
+    </Button>
   )
 }
 
