@@ -66,6 +66,8 @@ pub struct HeadsetView {
 pub struct HeadsetBattery {
     pub percentage: u8,
     pub charging: bool,
+    /// Done charging and still on the cable, which can happen below 100 %.
+    pub full: bool,
 }
 
 /// Everything the page shows. A setting the model lacks is `None`.
@@ -317,6 +319,7 @@ fn parse_battery(reply: &[u8]) -> Option<HeadsetBattery> {
         [percentage @ 0..=100, _, state, ..] => Some(HeadsetBattery {
             percentage: *percentage,
             charging: matches!(state, 1 | 2),
+            full: *state == 3,
         }),
         _ => None,
     }
@@ -395,9 +398,11 @@ mod tests {
 
     #[test]
     fn the_battery_reply_carries_level_and_charge() {
-        let read = |reply: &[u8]| parse_battery(reply).map(|b| (b.percentage, b.charging));
-        assert_eq!(read(&[50, 50, 0]), Some((50, false)));
-        assert_eq!(read(&[80, 80, 2]), Some((80, true)));
+        let read = |reply: &[u8]| parse_battery(reply).map(|b| (b.percentage, b.charging, b.full));
+        assert_eq!(read(&[50, 50, 0]), Some((50, false, false)));
+        assert_eq!(read(&[80, 80, 2]), Some((80, true, false)));
+        // As a PRO X 2 answers once its charge is over.
+        assert_eq!(read(&[97, 97, 3]), Some((97, false, true)));
         assert_eq!(read(&[200, 0, 0]), None);
     }
 
