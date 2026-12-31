@@ -6,14 +6,15 @@
 
 use std::mem::size_of;
 use std::os::windows::process::CommandExt;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
-    MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
-    MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT, SendInput,
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MOUSEEVENTF_HWHEEL,
+    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP,
+    MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN,
+    MOUSEEVENTF_XUP, MOUSEINPUT, SendInput,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{XBUTTON1, XBUTTON2};
 
@@ -38,6 +39,7 @@ const VK_D: u16 = 0x44;
 const VK_L: u16 = 0x4C;
 const VK_S: u16 = 0x53;
 const VK_TAB: u16 = 0x09;
+const VK_RETURN: u16 = 0x0D;
 const VK_LEFT: u16 = 0x25;
 const VK_UP: u16 = 0x26;
 const VK_RIGHT: u16 = 0x27;
@@ -65,6 +67,30 @@ const VK_END: u16 = 0x23;
 const VK_HOME: u16 = 0x24;
 const VK_INSERT: u16 = 0x2D;
 const VK_DELETE: u16 = 0x2E;
+
+/// Each modifier key on its own side, as the system tracks what is down.
+const VK_RWIN: u16 = 0x5C;
+const VK_LSHIFT: u16 = 0xA0;
+const VK_RSHIFT: u16 = 0xA1;
+const VK_LCONTROL: u16 = 0xA2;
+const VK_RCONTROL: u16 = 0xA3;
+const VK_LMENU: u16 = 0xA4;
+const VK_RMENU: u16 = 0xA5;
+const MODIFIER_KEYS: [u16; 8] = [
+    VK_LSHIFT,
+    VK_RSHIFT,
+    VK_LCONTROL,
+    VK_RCONTROL,
+    VK_LMENU,
+    VK_RMENU,
+    VK_LWIN,
+    VK_RWIN,
+];
+
+/// A virtual key Windows assigns to nothing. Tapped while Alt or Win is down,
+/// it keeps the release from counting as a tap of the modifier alone, which
+/// would open the window's menu or the Start menu.
+const VK_UNASSIGNED: u16 = 0xE8;
 
 /// One key as [`key_input`] posts it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,8 +161,9 @@ impl Key {
 ///
 /// The set is the extended keys this backend can actually produce: the
 /// navigation and editing cluster (the HID usage table maps `0x49..=0x52` onto
-/// them) and the left Windows key (`NativeAction::LaunchpadShow`, and the
-/// `Super` modifier of a custom shortcut). Keys the backend cannot reach are
+/// them), the left Windows key (`NativeAction::LaunchpadShow`, and the
+/// `Super` modifier of a custom shortcut), and the right-hand modifiers
+/// [`type_text`] lifts, which the prefix tells from the left ones. Keys the backend cannot reach are
 /// left out on purpose — flagging a key nobody injects only widens the blast
 /// radius.
 ///
@@ -165,6 +192,9 @@ fn is_extended_key(vk: u16) -> bool {
             | VK_INSERT
             | VK_DELETE
             | VK_LWIN
+            | VK_RWIN
+            | VK_RCONTROL
+            | VK_RMENU
     )
 }
 
@@ -271,12 +301,73 @@ fn dispatch_media(key: MediaKey) {
     }
 }
 
-/// Not implemented yet: SendInput's KEYEVENTF_UNICODE path is unwired.
+/// Type `text` as Unicode characters, independent of the keyboard layout.
+///
+/// The modifiers that are down, held by the user or by a held chord, are
+/// lifted for the time of the text: they would turn its characters into
+/// shortcuts. This runs under the held-chord lock and in one `SendInput` call,
+/// so neither a held chord nor a physical key can move in between.
 pub(super) fn type_text(text: &str) {
-    tracing::warn!(
-        chars = text.chars().count(),
-        "TypeText injection is not implemented on Windows yet"
-    );
+    let _held_output = super::HELD_OUTPUT
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let held: Vec<_> = MODIFIER_KEYS
+        .into_iter()
+        .filter(|&vk| is_key_down(vk))
+        .collect();
+    let inputs = text_inputs(text, &held, ForegroundLayout::current());
+    if !inputs.is_empty() {
+        send_inputs(&inputs);
+    }
+}
+
+fn is_key_down(vk: u16) -> bool {
+    // SAFETY: GetAsyncKeyState takes any virtual key and has no other
+    // precondition. The sign bit is set while the key is down.
+    unsafe { GetAsyncKeyState(i32::from(vk)) < 0 }
+}
+
+/// The events that type `text` with the `held` modifiers lifted, then pressed
+/// again.
+fn text_inputs(text: &str, held: &[u16], layout: ForegroundLayout) -> Vec<INPUT> {
+    let mut inputs = Vec::new();
+    if text.is_empty() {
+        return inputs;
+    }
+    if !held.is_empty() {
+        push_tap(&mut inputs, Key::plain(VK_UNASSIGNED));
+        inputs.extend(
+            held.iter()
+                .rev()
+                .map(|&vk| key_input(Key::for_vk(vk, layout), true)),
+        );
+    }
+    for ch in text.replace("\r\n", "\n").chars() {
+        match ch {
+            // Apps act on these two as keys, not as characters.
+            '\n' | '\r' => push_tap(&mut inputs, Key::plain(VK_RETURN)),
+            '\t' => push_tap(&mut inputs, Key::plain(VK_TAB)),
+            _ => {
+                for &mut unit in ch.encode_utf16(&mut [0; 2]) {
+                    inputs.push(unicode_input(unit, false));
+                    inputs.push(unicode_input(unit, true));
+                }
+            }
+        }
+    }
+    if !held.is_empty() {
+        inputs.extend(
+            held.iter()
+                .map(|&vk| key_input(Key::for_vk(vk, layout), false)),
+        );
+        push_tap(&mut inputs, Key::plain(VK_UNASSIGNED));
+    }
+    inputs
+}
+
+fn push_tap(inputs: &mut Vec<INPUT>, key: Key) {
+    inputs.push(key_input(key, false));
+    inputs.push(key_input(key, true));
 }
 
 pub(super) fn run_apple_script(_src: &str) {
@@ -467,6 +558,13 @@ fn send_inputs(inputs: &[INPUT]) {
     }
 }
 
+/// One edge of a UTF-16 unit typed as a character. A character outside the
+/// basic plane takes two units, which Windows puts back together.
+fn unicode_input(unit: u16, key_up: bool) -> INPUT {
+    let release = if key_up { KEYEVENTF_KEYUP } else { 0 };
+    keyboard_input(0, unit, KEYEVENTF_UNICODE | release)
+}
+
 fn key_input(key: Key, key_up: bool) -> INPUT {
     let mut flags = 0;
     if key_up {
@@ -478,12 +576,16 @@ fn key_input(key: Key, key_up: bool) -> INPUT {
     // Without `KEYEVENTF_SCANCODE`, Windows posts `wVk` and hands `wScan` to
     // the receiving window in the message's `lParam`, so the scan code
     // changes only what an app that reads it sees.
+    keyboard_input(key.vk, key.scan, flags)
+}
+
+fn keyboard_input(vk: u16, scan: u16, flags: u32) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 {
             ki: KEYBDINPUT {
-                wVk: key.vk,
-                wScan: key.scan,
+                wVk: vk,
+                wScan: scan,
                 dwFlags: flags,
                 time: 0,
                 dwExtraInfo: super::SYNTHETIC_KEY_EXTRA_INFO,
@@ -523,9 +625,11 @@ mod tests {
 
     use super::{
         ForegroundLayout, HeldKey, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
-        KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, Key, VK_BROWSER_BACK, VK_BROWSER_FORWARD,
-        VK_DELETE, VK_DOWN, VK_END, VK_HOME, VK_INSERT, VK_LEFT, VK_LWIN, VK_NEXT, VK_PRIOR,
-        VK_RIGHT, VK_SHIFT, VK_UP, combo, held_key, is_extended_key, key_input, send_inputs,
+        KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, Key, VK_BROWSER_BACK,
+        VK_BROWSER_FORWARD, VK_DELETE, VK_DOWN, VK_END, VK_HOME, VK_INSERT, VK_LCONTROL, VK_LEFT,
+        VK_LSHIFT, VK_LWIN, VK_NEXT, VK_PRIOR, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU,
+        VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_TAB, VK_UNASSIGNED, VK_UP, combo, held_key,
+        is_extended_key, key_input, send_inputs, text_inputs,
     };
 
     fn usage(label: &str) -> KeyboardUsage {
@@ -591,6 +695,64 @@ mod tests {
             (up.wVk, up.wScan, up.dwFlags),
             (key.vk, key.scan, KEYEVENTF_KEYUP)
         );
+    }
+
+    /// The `(wVk, wScan, dwFlags)` of every event that types `text`.
+    fn typed(text: &str, held: &[u16]) -> Vec<(u16, u16, u32)> {
+        text_inputs(text, held, ForegroundLayout::current())
+            .iter()
+            .map(|input| {
+                // SAFETY: `text_inputs` only builds keyboard events, so the
+                // `ki` arm of the union is the initialised one.
+                let ki = unsafe { input.Anonymous.ki };
+                assert_eq!(
+                    ki.dwExtraInfo,
+                    super::super::SYNTHETIC_KEY_EXTRA_INFO,
+                    "Molette's own keyboard hook must recognise typed text"
+                );
+                (ki.wVk, ki.wScan, ki.dwFlags)
+            })
+            .collect()
+    }
+
+    fn unit_tap(unit: u16) -> [(u16, u16, u32); 2] {
+        [
+            (0, unit, KEYEVENTF_UNICODE),
+            (0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP),
+        ]
+    }
+
+    fn key_tap(vk: u16) -> [(u16, u16, u32); 2] {
+        [(vk, 0, 0), (vk, 0, KEYEVENTF_KEYUP)]
+    }
+
+    #[test]
+    fn text_is_typed_as_utf16_units() {
+        assert_eq!(typed("", &[VK_LSHIFT]), []);
+        assert_eq!(
+            typed("é😀", &[]),
+            [unit_tap(0x00E9), unit_tap(0xD83D), unit_tap(0xDE00)].concat()
+        );
+    }
+
+    #[test]
+    fn line_breaks_and_tabs_are_typed_as_keys() {
+        assert_eq!(
+            typed("\r\n\t\n", &[]),
+            [key_tap(VK_RETURN), key_tap(VK_TAB), key_tap(VK_RETURN)].concat()
+        );
+    }
+
+    #[test]
+    fn held_modifiers_are_lifted_around_the_text() {
+        let up = KEYEVENTF_KEYUP;
+        let extended = KEYEVENTF_EXTENDEDKEY;
+        let mut expected = key_tap(VK_UNASSIGNED).to_vec();
+        expected.extend([(VK_RMENU, 0x38, extended | up), (VK_LCONTROL, 0, up)]);
+        expected.extend(unit_tap(u16::from(b'a')));
+        expected.extend([(VK_LCONTROL, 0, 0), (VK_RMENU, 0x38, extended)]);
+        expected.extend(key_tap(VK_UNASSIGNED));
+        assert_eq!(typed("a", &[VK_LCONTROL, VK_RMENU]), expected);
     }
 
     /// Pin a handful of representative `Shortcut -> KeyCombo` rows so an
@@ -663,6 +825,9 @@ mod tests {
         (VK_INSERT, 0x52),
         (VK_DELETE, 0x53),
         (VK_LWIN, 0x5B),
+        (VK_RWIN, 0x5C),
+        (VK_RCONTROL, 0x1D),
+        (VK_RMENU, 0x38),
     ];
 
     /// Every extended key has to be flagged and to carry the scan code of the
@@ -836,12 +1001,6 @@ mod tests {
 
     /// The key events the hook saw, in arrival order.
     static OBSERVED: Mutex<Vec<Observed>> = Mutex::new(Vec::new());
-
-    /// The Shift keys as the keyboard hook reports them: Windows splits the
-    /// generic `VK_SHIFT` into the left and the right one, and an injected
-    /// generic Shift arrives as the left one.
-    const VK_LSHIFT: u16 = 0xA0;
-    const VK_RSHIFT: u16 = 0xA1;
 
     /// Num Lock, from WinUser.h. The backend never injects it in production;
     /// the regression test needs it to put the machine in the state the bug

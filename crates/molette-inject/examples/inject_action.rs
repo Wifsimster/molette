@@ -45,6 +45,10 @@ use molette_core::binding::{Action, KeyCombo};
 use molette_inject::action_device_path;
 
 fn parse_action(s: &str) -> Result<Action, String> {
+    if let Some(text) = s.strip_prefix("TypeText:") {
+        return Ok(Action::TypeText(text.to_owned()));
+    }
+
     // `CustomShortcut` has its own CLI syntax (serde expects a table for the
     // tuple variant), so parse it by hand.
     if let Some(shortcut) = s.strip_prefix("CustomShortcut:") {
@@ -181,6 +185,7 @@ fn print_usage() {
                   CycleDpiPresets ToggleSmartShift\n\
                   ScrollUp ScrollDown HorizontalScrollLeft HorizontalScrollRight\n\
                   CustomShortcut:<mod_hex>:<key_hex>\n\
+                  TypeText:<text>\n\
          \n\
          CustomShortcut modifier bits: 0x01=Cmd/Ctrl 0x02=Shift 0x04=Ctrl 0x08=Option/Alt\n\
          CustomShortcut key_hex: macOS kVK_* code (e.g. 0x08=C, 0x09=V, 0x7E=Up)\n\
