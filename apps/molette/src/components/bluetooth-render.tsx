@@ -1,4 +1,7 @@
-/** Drawn here: Windows and Logitech have no picture of these devices. */
+/**
+ * Drawn here for lack of a picture: Molette ships none of these makers, and
+ * downloads nothing. A PNG in the image cache replaces the drawing.
+ */
 
 /** An open-ear headset: a band behind the neck, a hook and a pad per ear. */
 export function OpenEarRender({ name }: { name: string }) {

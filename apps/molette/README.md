@@ -23,6 +23,7 @@ engine lives in [`crates/`](../../crates).
 | Path | Content |
 |---|---|
 | `~/.config/molette/config.toml` | every setting |
+| `~/.local/share/molette/assets/<name>.png` | the picture of a device outside Logitech's catalogue, such as `dji_mic_mini_2.png` |
 | WebView2 local storage | the order of the devices in the sidebar |
 | `~/.local/share/molette/assets` | device images; nothing is downloaded, the Yeti's is copied from G HUB |
 

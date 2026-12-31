@@ -46,10 +46,16 @@ export function MicrophonePage({ microphone }: { microphone: Microphone }) {
 /** The microphone over a soft light, without which black on black disappears. */
 function Render({ microphone }: { microphone: Microphone }) {
   const { bluetooth, name } = microphone
-  const image = useReading(() => api.microphoneRender(name), !bluetooth, [name])
+  const image = useReading(
+    async () => (await api.namedRender(name)) ?? "",
+    true,
+    [name]
+  )
   return (
     <div className="flex min-h-72 items-center justify-center bg-radial from-foreground/20 to-transparent to-70%">
-      {bluetooth && <ClipMicrophoneRender name={name} />}
+      {bluetooth && image.value === "" && (
+        <ClipMicrophoneRender name={name} />
+      )}
       {image.value && (
         <img
           src={image.value}

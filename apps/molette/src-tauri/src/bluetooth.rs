@@ -88,6 +88,7 @@ pub fn list(kind: Kind) -> Vec<Bluetooth> {
                     .map(|percentage| HeadsetBattery {
                         percentage,
                         charging: false,
+                        full: false,
                     }),
             })
         })

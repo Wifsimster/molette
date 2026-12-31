@@ -85,7 +85,7 @@ fn main() {
             commands::set_headset_sidetone,
             commands::set_headset_sleep,
             commands::list_microphones,
-            commands::microphone_render,
+            commands::named_render,
             commands::read_audio,
             commands::set_audio_volume,
             commands::set_audio_muted,

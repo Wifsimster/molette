@@ -14,15 +14,16 @@ use molette_core::device::DeviceModelInfo;
 use molette_core::paths;
 use serde::Deserialize;
 
-/// The picture of a Yeti microphone, which the image cache does not cover:
-/// the one Logitech G HUB installed, kept in case G HUB is removed.
-pub fn microphone(name: &str) -> Option<String> {
-    let file = format!("{}.png", microphone_slug(name));
+/// The picture of a device by its name, for those the image cache does not
+/// index. That of a Yeti microphone is the one Logitech G HUB installed, kept in
+/// case G HUB is removed. The user can add those of other makers.
+pub fn named(name: &str) -> Option<String> {
+    let file = format!("{}.png", slug(name));
     let kept = cache_root()?.join(&file);
     let bytes = fs::read(&kept).ok().or_else(|| {
         let bytes = g_hub_thumbnail(&file)?;
         if let Err(error) = fs::write(&kept, &bytes) {
-            tracing::warn!(%error, "could not keep the microphone picture");
+            tracing::warn!(%error, "could not keep the picture");
         }
         Some(bytes)
     })?;
@@ -31,7 +32,7 @@ pub fn microphone(name: &str) -> Option<String> {
 
 /// G HUB's name for a microphone: "Yeti Classic" is `yeti_classic`, but
 /// "Yeti X" is `yetix`.
-fn microphone_slug(name: &str) -> String {
+fn slug(name: &str) -> String {
     let words: Vec<_> = name
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|word| !word.is_empty())
@@ -169,7 +170,7 @@ mod tests {
 
     #[test]
     fn microphones_are_named_as_in_g_hub() {
-        let slugs = ["Yeti Classic", "Yeti Nano", "Yeti X", r"..\Yeti"].map(microphone_slug);
+        let slugs = ["Yeti Classic", "Yeti Nano", "Yeti X", r"..\Yeti"].map(slug);
         assert_eq!(slugs, ["yeti_classic", "yeti_nano", "yetix", "yeti"]);
     }
 }

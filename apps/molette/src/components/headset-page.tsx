@@ -113,10 +113,17 @@ export function HeadsetPage({ headset }: { headset: Headset }) {
 /** The headset over a soft light, without which black on black disappears. */
 function Render({ headset }: { headset: Headset }) {
   const { bluetooth, model } = headset
-  const image = useReading(() => api.modelRender(model), !bluetooth, [model])
+  const image = useReading(
+    async () =>
+      (await (bluetooth
+        ? api.namedRender(headset.name)
+        : api.modelRender(model))) ?? "",
+    true,
+    [model]
+  )
   return (
     <div className="flex min-h-72 items-center justify-center bg-radial from-foreground/20 to-transparent to-70%">
-      {bluetooth && <OpenEarRender name={headset.name} />}
+      {bluetooth && image.value === "" && <OpenEarRender name={headset.name} />}
       {image.value && (
         <img
           src={image.value}
