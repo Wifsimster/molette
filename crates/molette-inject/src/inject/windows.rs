@@ -26,6 +26,7 @@ use molette_core::scroll::ScrollDelta;
 use super::{HeldKey, KeyPhase, ScrollQuantizer};
 
 mod keyboard_layout;
+mod power;
 
 use keyboard_layout::ForegroundLayout;
 
@@ -264,8 +265,8 @@ fn press_shortcut(shortcut: Shortcut) {
 }
 
 /// Dispatch a window-manager or power [`NativeAction`]. macOS window-manager
-/// concepts map to their nearest Windows shortcut; `Sleep` has no clean
-/// synthesis (see the comment below) and is skipped.
+/// concepts map to their nearest Windows shortcut; `Sleep` has none and calls
+/// the system instead.
 fn dispatch_native(native: NativeAction) {
     match native {
         NativeAction::MissionControl | NativeAction::AppExpose => post_vk(VK_TAB, &[VK_LWIN]),
@@ -281,12 +282,7 @@ fn dispatch_native(native: NativeAction) {
         // used to serve `Screenshot` too, so the two actions behaved the
         // same (#1864).
         NativeAction::CaptureRegion => post_vk(VK_S, &[VK_LWIN, VK_SHIFT]),
-        // Suspending reliably needs `SetSuspendState` (powrprof.dll), which
-        // hibernates instead when hibernation is enabled — no clean win from
-        // a background agent, so the action is skipped on Windows for now.
-        NativeAction::Sleep => {
-            tracing::debug!("Sleep has no Windows synthesis yet — action skipped");
-        }
+        NativeAction::Sleep => power::sleep(),
     }
 }
 
